@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Lab Inventory</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%AA%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#4338ca">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+  :root { --b:#4f46e5; --b2:#eef2ff; --g:#059669; --g2:#ecfdf5; --r:#e11d48; --y2:#fff7e6; --bg:#f3f4fb; --line:#e5e7f0; --ink:#1e1b4b; --mut:#6b7280; --rad:18px;
+          --grad:linear-gradient(135deg,#4338ca 0%,#7c3aed 55%,#db2777 120%); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  header { position:sticky; top:0; z-index:10; background:var(--grad); color:#fff; box-shadow:0 2px 10px rgba(67,56,202,.25); height:58px; display:flex; align-items:center; gap:6px; padding:0 10px; }
+  header h1 { font-size:18px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .iconbtn { background:rgba(255,255,255,.15); border:0; font-size:26px; width:40px; height:40px; border-radius:12px; color:#fff; cursor:pointer; padding:0; }
+  .who { font-size:13px; background:rgba(255,255,255,.18); border:0; border-radius:20px; padding:7px 12px; color:#fff; cursor:pointer; font-weight:500; }
+  main { padding:14px 14px 110px; max-width:760px; margin:0 auto; }
+  nav { position:fixed; bottom:0; left:0; right:0; z-index:10; background:#fff; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  nav button { background:none !important; border:0; font:inherit; font-size:11.5px; color:var(--mut); display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 0; cursor:pointer; position:relative; font-weight:500; }
+  nav button .i { font-size:22px; line-height:1; }
+  nav button.on { color:var(--b); font-weight:700; }
+  nav button.on .i { transform:translateY(-2px); }
+  nav button.add .i { background:var(--grad); color:#fff; width:50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin-top:-24px; box-shadow:0 4px 12px rgba(37,99,235,.35); font-size:28px; }
+  .badge { position:absolute; top:0; right:calc(50% - 24px); background:var(--r); color:#fff; border-radius:10px; font-size:11px; padding:0 6px; font-weight:700; }
+  button, .btn { font:inherit; border:0; border-radius:14px; padding:14px 16px; background:var(--b); color:#fff; font-weight:600; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+  .sec { background:#fff !important; color:var(--ink) !important; border:1px solid var(--line) !important; }
+  .ghost { background:var(--b2) !important; color:var(--b) !important; }
+  .green { background:var(--g) !important; }
+  .danger { color:var(--r) !important; }
+  .sm { padding:9px 12px; border-radius:11px; font-size:14px; }
+  .full { width:100%; }
+  button:disabled { opacity:.45; }
+  input, select { font:inherit; width:100%; padding:13px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); }
+  input:focus, select:focus { outline:2px solid var(--b); border-color:transparent; }
+  label { display:block; font-size:13px; color:var(--mut); margin:12px 0 5px; font-weight:600; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:var(--rad); padding:14px; margin-bottom:10px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row > * { flex:1; min-width:0; }
+  .muted { color:var(--mut); font-size:14px; }
+  .small { font-size:12.5px; }
+  h2 { font-size:19px; margin:4px 0 12px; }
+  h3 { font-size:16px; margin:0 0 8px; }
+  .sect { font-size:12.5px; font-weight:700; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; margin:18px 2px 8px; display:flex; justify-content:space-between; }
+  .hello { background:var(--grad); color:#fff; border-radius:22px; padding:18px; margin-bottom:12px; box-shadow:0 8px 24px rgba(79,70,229,.25); }
+  .hello h2 { margin:0 0 2px; font-size:21px; }
+  .hello .sub { opacity:.85; font-size:14px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
+  .stat { background:rgba(255,255,255,.16); border-radius:14px; padding:10px; text-align:center; cursor:pointer; }
+  .stat b { display:block; font-size:22px; line-height:1.1; }
+  .stat span { font-size:11.5px; opacity:.9; }
+  .hero { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .tile { flex-direction:column; align-items:flex-start !important; padding:16px !important; font-size:16px; border-radius:20px !important; gap:2px !important; text-align:left; min-height:112px; box-shadow:0 6px 16px rgba(30,27,75,.10); }
+  .tile .i { font-size:28px; background:rgba(255,255,255,.22); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; margin-bottom:6px; }
+  .tile small { font-weight:400; opacity:.9; font-size:12.5px; }
+  .t-blue { background:linear-gradient(135deg,#4f46e5,#6366f1) !important; }
+  .t-green { background:linear-gradient(135deg,#059669,#10b981) !important; }
+  .t-amber { background:linear-gradient(135deg,#d97706,#f59e0b) !important; }
+  .t-cyan { background:linear-gradient(135deg,#0891b2,#06b6d4) !important; }
+  .chip { display:inline-block; border-radius:20px; padding:3px 10px; font-size:12.5px; font-weight:600; }
+  .chip.ok { background:#d1fae5; color:#065f46; border:0; margin:0; }
+  .chip.wait { background:#fef3c7; color:#92400e; }
+  .loc { display:flex; gap:12px; align-items:center; cursor:pointer; padding:10px; border-left:5px solid var(--acc, var(--b)); }
+  .loc:active, .opt:active, .tile:active { transform:scale(.98); }
+  .thumb { width:58px; height:58px; border-radius:14px; object-fit:cover; background:var(--acc2, #eef2ff); flex:none; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .loc .t { flex:1; min-width:0; }
+  .loc .t b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .loc .t .muted { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; }
+  .pill { background:var(--bg); border-radius:20px; padding:3px 10px; font-size:13px; white-space:nowrap; color:var(--ink); }
+  .pill.cold { background:#e0f2fe; color:#075985; }
+  .tabs { display:grid; grid-template-columns:1fr 1fr; background:#e9edf3; border-radius:14px; padding:4px; gap:4px; margin:6px 0 4px; }
+  .tabs button { background:none; color:var(--mut); padding:10px; border-radius:11px; }
+  .tabs button.on { background:#fff; color:var(--b); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .sect .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  .seg { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .seg button { padding:12px 2px; background:#fff; color:var(--ink); border:1px solid var(--line); font-size:14px; }
+  .seg button.on { background:var(--b); color:#fff; border-color:var(--b); }
+  .opt { border:2px solid var(--line); border-radius:14px; padding:10px 12px; margin-bottom:8px; cursor:pointer; background:#fff; display:flex; gap:10px; align-items:center; }
+  .opt.on { border-color:var(--b); background:var(--b2); }
+  .opt .thumb { width:44px; height:44px; font-size:18px; border-radius:10px; }
+  .gallery { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; margin-bottom:10px; }
+  .gallery .ph { position:relative; flex:none; width:82%; max-width:420px; scroll-snap-align:start; }
+  .gallery .ph img { width:100%; height:240px; object-fit:cover; border-radius:var(--rad); display:block; background:#e9edf3; }
+  .gallery .ph .x { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.55); color:#fff; border-radius:50%; width:32px; height:32px; padding:0; font-size:15px; }
+  .gallery .addph { flex:none; width:150px; height:240px; border:2px dashed #c8d0dc; border-radius:var(--rad); background:#fff; color:var(--mut); flex-direction:column; font-weight:500; }
+  .slots { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .slot { aspect-ratio:1; border:2px dashed #c8d0dc; border-radius:14px; background:#fff; display:flex; align-items:center; justify-content:center; flex-direction:column; color:var(--mut); font-size:13px; position:relative; overflow:hidden; cursor:pointer; padding:0; font-weight:500; }
+  .slot img { width:100%; height:100%; object-fit:cover; }
+  .slot .x { position:absolute; top:4px; right:4px; background:rgba(0,0,0,.55); color:#fff; border-radius:50%; width:26px; height:26px; font-size:13px; padding:0; }
+  .step { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
+  .step .n { width:28px; height:28px; border-radius:50%; background:var(--grad); color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:14px; flex:none; }
+  .thumbs { display:flex; gap:4px; margin-top:8px; }
+  .thumbs img { width:52px; height:52px; border-radius:10px; object-fit:cover; cursor:pointer; }
+  .qty { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .qty button { background:#fff; color:var(--ink); border-radius:0; padding:8px 14px; font-size:18px; }
+  .qty b { min-width:36px; text-align:center; }
+  .actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+  .hint { background:var(--y2); border:1px solid #fcd9a0; border-radius:14px; padding:11px 13px; font-size:14px; margin:10px 0; }
+  .ok { background:var(--g2); border:1px solid #b7ebc6; border-radius:14px; padding:11px 13px; font-size:14px; margin:10px 0; }
+  .toast { position:fixed; left:50%; bottom:92px; transform:translateX(-50%); background:#111827; color:#fff; padding:12px 18px; border-radius:14px; z-index:60; max-width:92%; text-align:center; font-size:15px; }
+  .scanner { position:fixed; inset:0; z-index:70; background:#000; }
+  .scanner video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .scanner .frame { position:absolute; left:50%; top:45%; width:min(68vw,320px); aspect-ratio:1; transform:translate(-50%,-50%); border:4px solid #fff; border-radius:24px; box-shadow:0 0 0 100vmax rgba(0,0,0,.45); }
+  .scantop { position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:12px; padding:calc(12px + env(safe-area-inset-top)) 14px 12px; color:#fff; font-weight:600; }
+  .scanbot { position:absolute; bottom:0; left:0; right:0; padding:16px 16px calc(22px + env(safe-area-inset-bottom)); text-align:center; color:#fff; display:flex; flex-direction:column; gap:12px; align-items:center; font-weight:600; }
+  .srcbtns { display:flex; flex-direction:column; gap:10px; }
+  .srcbtns .big { font-size:17px; padding:16px; }
+  .busy { position:fixed; inset:0; background:rgba(255,255,255,.8); display:flex; align-items:center; justify-content:center; z-index:50; font-weight:600; flex-direction:column; gap:12px; }
+  .spin { width:34px; height:34px; border:4px solid #dbe4f5; border-top-color:var(--b); border-radius:50%; animation:sp .8s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .sheet { position:fixed; inset:0; background:rgba(17,24,39,.45); z-index:40; display:flex; align-items:flex-end; }
+  .sheet > div { background:#fff; width:100%; max-width:760px; margin:0 auto; max-height:88vh; overflow:auto; border-radius:22px 22px 0 0; padding:18px 16px 28px; }
+  .grab { width:40px; height:5px; background:#d1d5db; border-radius:3px; margin:-6px auto 12px; }
+  .viewer { position:fixed; inset:0; background:#000; z-index:70; display:flex; align-items:center; justify-content:center; }
+  .viewer img { max-width:100%; max-height:100%; }
+  .hide { display:none !important; }
+  details > summary { list-style:none; cursor:pointer; }
+  details > summary::-webkit-details-marker { display:none; }
+  .flow { display:grid; gap:8px; }
+  .flow .card { display:flex; gap:12px; align-items:flex-start; margin:0; }
+  .flow .card .i { font-size:26px; }
+  .arrow { text-align:center; color:var(--mut); font-size:13px; font-weight:600; }
+  a { color:var(--b); }
+</style>
+</head>
+<body>
+<header>
+  <button class="iconbtn hide" id="backBtn" onclick="goBack()" aria-label="Back">‹</button>
+  <h1 id="title">Lab Inventory</h1>
+  <button class="who" id="whoBtn" onclick="askName()"></button>
+</header>
+<main id="main"><div class="busy" style="position:static;background:none;height:50vh"><div class="spin"></div>Loading…</div></main>
+<nav id="nav">
+  <button data-n="home" onclick="goHome()"><span class="i">🏠</span>Home</button>
+  <button data-n="find" onclick="showFind()"><span class="i">🔎</span>Find</button>
+  <button data-n="add" class="add" onclick="addFlow({})"><span class="i">＋</span>Add item</button>
+  <button data-n="inbox" onclick="showInbox()"><span class="i">📍</span>To place<span class="badge hide" id="inboxBadge"></span></button>
+  <button data-n="help" onclick="showHelp()"><span class="i">❔</span>How it works</button>
+</nav>
+<input type="file" id="fileQR" accept="image/*" capture="environment" class="hide">
+<input type="file" id="filePhoto" accept="image/*" capture="environment" class="hide">
+<input type="file" id="fileGallery" accept="image/*" class="hide">
+
+<script>
+var API_URL = window.LAB_API_URL;   // set in config.js
+var APP_URL = location.origin + location.pathname.replace(/[^\/]*$/, '');
+var QS = new URLSearchParams(location.search);
+if (QS.get('page') === 'labels') location.replace(APP_URL + 'labels.html');
+var START_LOC = (QS.get('loc') || '').replace(/[^A-Za-z0-9_\-]/g, '');
+var START_INBOX = QS.get('inbox') ? '1' : '';
+var D = { locations: [], items: [], aiEnabled: false };
+var WHO = localStorage.getItem('labWho') || '';
+var CUR = null;      // open drawer/shelf id
+var STACK = [];      // screens for the back button
+
+/* ================= plumbing ================= */
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) })
+    .catch(function () { throw new Error('No connection. Check your internet and try again.'); })
+    .then(function (r) { if (!r.ok) throw new Error('The server did not answer (' + r.status + '). Try again.'); return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error || 'Something went wrong'); return j.result; });
+}
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function busy(on, msg) {
+  var b = $('busy');
+  if (on) { if (!b) { b = document.createElement('div'); b.id = 'busy'; b.className = 'busy'; document.body.appendChild(b); } b.innerHTML = '<div class="spin"></div>' + esc(msg || 'Saving…'); }
+  else if (b) b.remove();
+}
+function toast(msg) {
+  var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2800);
+}
+function fail(e) { busy(false); toast('⚠️ ' + (e && e.message ? e.message : e)); }
+function setData(d) { D = d; updateBadge(); }
+function loc(id) { return D.locations.find(function (l) { return l.id === id; }); }
+function itemsIn(id) { return D.items.filter(function (i) { return i.locId === id; }); }
+function item(id) { return D.items.find(function (i) { return i.id === id; }); }
+function inboxItems() { return D.items.filter(function (i) { return !i.locId; }); }
+function updateBadge() { var n = inboxItems().length, b = $('inboxBadge'); b.textContent = n; b.classList.toggle('hide', !n); }
+/* top-level screens reset the back stack; detail screens push onto it */
+function screen(name, title, push, render) {
+  if (push) { var top = STACK[STACK.length - 1]; if (!top || top.key !== title) STACK.push({ key: title, render: render }); }
+  else STACK = [{ key: title, render: render }];
+  $('title').textContent = title;
+  $('backBtn').classList.toggle('hide', STACK.length < 2);
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('on', b.dataset.n === name); });
+  window.scrollTo(0, 0);
+}
+function goBack() { STACK.pop(); var prev = STACK.pop(); if (prev) prev.render(); else goHome(); }
+function whoLabel() { $('whoBtn').textContent = WHO ? '👤 ' + WHO.split(' ')[0] : '👤 Your name'; }
+function needName(fn) { if (WHO) fn(); else askName(fn); }
+function askName(then) {
+  openSheet('<h3>Who is using the app?</h3><p class="muted">Your name goes in the activity log, so the lab knows who added or moved what.</p>' +
+    '<input id="nm" placeholder="Your name" value="' + esc(WHO) + '" autocomplete="name"><div style="height:12px"></div><button class="full" id="nmOk">Save</button>');
+  $('nmOk').onclick = function () {
+    var v = $('nm').value.trim(); if (!v) return;
+    WHO = v; localStorage.setItem('labWho', v); whoLabel(); closeSheet(); if (typeof then === 'function') then();
+  };
+}
+function openSheet(html) {
+  closeSheet();
+  var s = document.createElement('div'); s.className = 'sheet'; s.id = 'sheet';
+  s.innerHTML = '<div><div class="grab"></div>' + html + '</div>';
+  s.onclick = function (e) { if (e.target === s) closeSheet(); };
+  document.body.appendChild(s);
+}
+function closeSheet() { var s = $('sheet'); if (s) s.remove(); }
+function view(src) {
+  var v = document.createElement('div'); v.className = 'viewer';
+  v.innerHTML = '<img src="' + esc(String(src).replace(/sz=w\d+/, 'sz=w2000')) + '">';
+  v.onclick = function () { v.remove(); };
+  document.body.appendChild(v);
+}
+function small(src) { return String(src).replace(/sz=w\d+/, 'sz=w200'); }
+function thumbHtml(src, emoji) { return src ? '<img class="thumb" src="' + esc(small(src)) + '" loading="lazy">' : '<div class="thumb">' + (emoji || '🗄') + '</div>'; }
+
+/* ================= images ================= */
+function pickImage() {
+  return new Promise(function (ok) {
+    var old = $('srcPick'); if (old) old.remove();
+    var o = document.createElement('div'); o.id = 'srcPick'; o.className = 'sheet'; o.style.zIndex = 45;
+    o.innerHTML = '<div><div class="grab"></div><div class="srcbtns"><button class="big" id="srcCam">📷 Take a photo</button><button class="sec big" id="srcGal">🖼 Choose from gallery</button><button class="sec" id="srcNo">Cancel</button></div></div>';
+    document.body.appendChild(o);
+    function use(id) {
+      o.remove();
+      var inp = $(id); inp.value = '';
+      inp.onchange = function () { if (inp.files && inp.files[0]) ok(inp.files[0]); };
+      inp.click();
+    }
+    $('srcCam').onclick = function () { use('filePhoto'); };
+    $('srcGal').onclick = function () { use('fileGallery'); };
+    $('srcNo').onclick = function () { o.remove(); };
+    o.onclick = function (e) { if (e.target === o) o.remove(); };
+  });
+}
+function loadImg(file) {
+  return new Promise(function (ok, bad) { var img = new Image(); img.onload = function () { ok(img); }; img.onerror = bad; img.src = URL.createObjectURL(file); });
+}
+function toJpeg(file, max, q) {
+  return loadImg(file).then(function (img) {
+    var s = Math.min(1, max / Math.max(img.width, img.height));
+    var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q || 0.85);
+  });
+}
+function b64(dataUrl) { return dataUrl.split(',')[1]; }
+function decodeQR(file) {
+  return loadImg(file).then(function (img) {
+    var sizes = [1000, 700, 1500];
+    for (var k = 0; k < sizes.length; k++) {
+      var s = Math.min(1, sizes[k] / Math.max(img.width, img.height));
+      var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      var ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
+      var r = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      if (r && r.data) return r.data;
+    }
+    return null;
+  });
+}
+function labelId(txt) {
+  var m = txt && txt.match(/[?&]loc=([^&#]+)/);
+  return m ? decodeURIComponent(m[1]) : (txt || '').trim();
+}
+function scanFromPhoto(then) {
+  var inp = $('fileQR'); inp.value = '';
+  inp.onchange = function () {
+    if (!inp.files || !inp.files[0]) return;
+    busy(true, 'Reading the QR code…');
+    decodeQR(inp.files[0]).then(function (txt) {
+      busy(false);
+      var id = labelId(txt);
+      if (loc(id)) then(id);
+      else toast(txt ? 'That QR is not a drawer or shelf label' : 'No QR code found. Hold the phone closer and try again.');
+    }).catch(fail);
+  };
+  inp.click();
+}
+var SCAN = null;
+function stopScan() {
+  if (!SCAN) return;
+  SCAN.on = false;
+  if (SCAN.stream) SCAN.stream.getTracks().forEach(function (t) { t.stop(); });
+  if (SCAN.el) SCAN.el.remove();
+  SCAN = null;
+}
+function scanLabel(then) {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return scanFromPhoto(then);
+  stopScan();
+  var el = document.createElement('div'); el.className = 'scanner';
+  el.innerHTML = '<video playsinline muted autoplay></video><div class="frame"></div>' +
+    '<div class="scantop"><button class="iconbtn" id="scanX" aria-label="Close">✕</button><span>Point at a drawer or shelf label</span></div>' +
+    '<div class="scanbot"><div id="scanMsg">Starting camera…</div><button class="sec" id="scanPhoto">🖼 Use a saved photo instead</button></div>';
+  document.body.appendChild(el);
+  SCAN = { on: true, el: el, last: 0 };
+  var me = SCAN, v = el.querySelector('video'), c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+  $('scanX').onclick = stopScan;
+  $('scanPhoto').onclick = function () { stopScan(); scanFromPhoto(then); };
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+    .then(function (stream) {
+      if (!me.on) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      me.stream = stream; v.srcObject = stream;
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+      $('scanMsg').textContent = 'Hold steady, it scans by itself';
+      tick();
+    })
+    .catch(function () {
+      stopScan();
+      toast('Camera blocked. Allow camera access for this site, or pick a photo.');
+      scanFromPhoto(then);
+    });
+  function tick() {
+    if (!me.on) return;
+    requestAnimationFrame(tick);
+    var t = Date.now(); if (t - me.last < 120 || v.readyState < 2 || !v.videoWidth) return; me.last = t;
+    var s = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+    c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+    ctx.drawImage(v, 0, 0, c.width, c.height);
+    var r = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+    if (!r || !r.data) return;
+    var id = labelId(r.data);
+    if (loc(id)) {
+      if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
+      stopScan(); then(id);
+    } else $('scanMsg').textContent = 'That QR is not a drawer or shelf label';
+  }
+}
+
+/* ================= home ================= */
+var PALETTE = [['#4f46e5', '#eef2ff'], ['#059669', '#ecfdf5'], ['#d97706', '#fff7e6'], ['#db2777', '#fdf2f8'], ['#0891b2', '#ecfeff'], ['#7c3aed', '#f5f3ff'], ['#65a30d', '#f7fee7']];
+function areaColor(area) {
+  var areas = [];
+  D.locations.forEach(function (l) { if (areas.indexOf(l.area) < 0) areas.push(l.area); });
+  return PALETTE[Math.max(0, areas.indexOf(area)) % PALETTE.length];
+}
+function greet() { var h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+function goHome() {
+  CUR = null; screen('home', 'Lab Inventory', false, goHome);
+  var nIn = inboxItems().length;
+  var tab = localStorage.getItem('labTab') || 'Drawer';
+  var nD = D.locations.filter(function (l) { return l.type === 'Drawer'; }).length, nS = D.locations.length - nD;
+  var nItems = D.items.length - nIn;
+  var h = '<div class="hello"><h2>' + greet() + (WHO ? ', ' + esc(WHO.split(' ')[0]) : '') + ' 👋</h2><div class="sub">What would you like to do?</div>' +
+    '<div class="stats"><div class="stat" onclick="showFind()"><b>' + nItems + '</b><span>items</span></div>' +
+    '<div class="stat" onclick="showInbox()"><b>' + nIn + '</b><span>to place</span></div>' +
+    '<div class="stat" onclick="showCold()"><b id="coldWaitN">·</b><span>cold waiting</span></div></div></div>' +
+    '<div class="hero">' +
+    '<button class="tile t-blue" onclick="scanLabel(showLoc)"><span class="i">📷</span>Scan a label<small>See what\'s inside a drawer</small></button>' +
+    '<button class="tile t-green" onclick="addFlow({})"><span class="i">＋</span>Add new item<small>Photo › details › spot</small></button>' +
+    '<button class="tile t-amber" onclick="showFind()"><span class="i">🔎</span>Find an item<small>Name, brand or catalog #</small></button>' +
+    '<button class="tile t-cyan" onclick="showCold()"><span class="i">❄️</span>Cold items<small>4°C · −20°C · −80°C</small></button></div>';
+  if (nIn) h += '<div class="card loc" style="--acc:#f59e0b;--acc2:#ffe8bf;background:var(--y2)" onclick="showInbox()"><div class="thumb">📍</div><div class="t"><b>' + nIn + ' purchase' + (nIn === 1 ? '' : 's') + ' to place</b><div class="muted">From the PI purchase sheet. Tap to give each a spot.</div></div><span class="pill">›</span></div>';
+  h += '<div class="tabs" style="margin-top:14px"><button class="' + (tab === 'Drawer' ? 'on' : '') + '" onclick="setTab(\'Drawer\')">🗄 Drawers · ' + nD + '</button><button class="' + (tab === 'Shelf' ? 'on' : '') + '" onclick="setTab(\'Shelf\')">📚 Shelves · ' + nS + '</button></div>';
+  var groups = {}, order = [];
+  D.locations.filter(function (l) { return (l.type === 'Drawer') === (tab === 'Drawer'); }).forEach(function (l) {
+    var a = l.area || 'Other'; if (!groups[a]) { groups[a] = []; order.push(a); } groups[a].push(l);
+  });
+  order.forEach(function (a) {
+    var c = areaColor(a);
+    h += '<details open><summary class="sect"><span><span class="dot" style="background:' + c[0] + '"></span>' + esc(a) + '</span><span>' + groups[a].length + ' ▾</span></summary>';
+    groups[a].forEach(function (l) { h += locCard(l); });
+    h += '</details>';
+  });
+  h += '<div class="row" style="margin-top:16px"><button class="sec" onclick="newLocation()">＋ New drawer / shelf</button><a class="btn sec" href="' + esc(APP_URL) + 'labels.html" target="_blank">🖨 Print labels</a></div>';
+  $('main').innerHTML = h;
+  call('api_coldLog').then(function (rows) { if ($('coldWaitN')) $('coldWaitN').textContent = rows.filter(function (r) { return !/✅/.test(r.status); }).length; }).catch(function () {});
+}
+function setTab(t) { localStorage.setItem('labTab', t); goHome(); }
+function locCard(l) {
+  var its = itemsIn(l.id), c = areaColor(l.area);
+  return '<div class="card loc" style="--acc:' + c[0] + ';--acc2:' + c[1] + '" onclick="showLoc(\'' + esc(l.id) + '\')">' + thumbHtml(l.photo, l.type === 'Shelf' ? '📚' : '🗄') +
+    '<div class="t"><b>' + esc(l.name) + '</b><div class="muted">' + esc(its.map(function (i) { return i.item; }).join(', ') || 'Empty') + '</div></div>' +
+    '<span class="pill" style="background:' + c[1] + ';color:' + c[0] + ';font-weight:700">' + its.length + '</span></div>';
+}
+
+/* ================= cold items ================= */
+function showCold() {
+  CUR = null; screen('home', 'Cold items', true, showCold);
+  $('main').innerHTML = '<div class="muted" style="margin-bottom:10px">Items for 4°C, −20°C and −80°C. They are logged in the <b>Cold Items</b> tab, sent to the Data Matrix, and the box position it gives fills in here by itself.</div>' +
+    '<button class="tile t-cyan full" style="min-height:0;flex-direction:row !important;align-items:center !important" onclick="addFlow({cold:true})"><span class="i" style="margin:0">＋</span>Add a cold item</button>' +
+    '<div id="coldList" style="margin-top:12px"><div class="muted">Loading…</div></div>';
+  call('api_coldLog').then(function (rows) {
+    if (!$('coldList')) return;
+    $('coldList').innerHTML = rows.length ? rows.map(function (r) {
+      var ok = /✅/.test(r.status);
+      return '<div class="card loc" style="--acc:' + (ok ? '#059669' : '#f59e0b') + ';--acc2:#ecfeff"><div class="thumb">❄️</div><div class="t"><b>' + esc(r.name) + '</b>' +
+        '<div class="muted">' + (ok ? '📦 ' + esc(r.box) + (r.location ? ' · ' + esc(r.location) : '') : esc(r.status.replace(/^\S+\s/, ''))) + '</div>' +
+        '<div class="small muted">' + esc(r.storage) + ' · added ' + esc(r.added) + ' by ' + esc(r.by) + (r.code ? ' · code ' + esc(r.code) : '') + '</div>' +
+        (r.vt ? '<div class="small"><a href="' + esc(r.vt.split(/;\s*/)[0]) + '" target="_blank">Open in VialTrack ›</a></div>' : '') +
+        '</div><span class="chip ' + (ok ? 'ok' : 'wait') + '">' + (ok ? '✅' : '⏳') + '</span></div>';
+    }).join('') : '<div class="card muted">No cold items added from the app yet.</div>';
+  }).catch(fail);
+}
+
+/* ================= find ================= */
+function showFind() {
+  CUR = null; screen('find', 'Find an item', false, showFind);
+  $('main').innerHTML = '<input id="q" placeholder="🔎 Item, brand, catalog #, drawer…" enterkeyhint="search">' +
+    '<div class="row" style="margin-top:10px"><button class="sec" onclick="scanLabel(showLoc)">📷 Scan a label instead</button></div><div id="results" style="margin-top:6px"></div>';
+  var t = null;
+  $('q').oninput = function () { clearTimeout(t); t = setTimeout(doSearch, 350); };
+  $('q').focus();
+}
+function doSearch() {
+  var q = $('q').value.trim(); if (q.length < 2) { $('results').innerHTML = ''; return; }
+  var ql = q.toLowerCase();
+  var local = D.items.filter(function (i) { return (i.item + ' ' + i.description).toLowerCase().indexOf(ql) >= 0; }).slice(0, 30);
+  var locs = D.locations.filter(function (l) { return l.name.toLowerCase().indexOf(ql) >= 0; }).slice(0, 10);
+  var h = '';
+  if (locs.length) h += '<div class="sect"><span>Drawers & shelves</span></div>' + locs.map(locCard).join('');
+  if (local.length) h += '<div class="sect"><span>Items</span></div>' + local.map(function (i) {
+    var l = loc(i.locId);
+    return '<div class="card loc" onclick="' + (l ? 'showLoc(\'' + esc(l.id) + '\')' : 'showInbox()') + '">' + thumbHtml(i.photos[0] || (l && l.photo), '📦') +
+      '<div class="t"><b>' + esc(i.item) + '</b><div class="muted">📍 ' + esc(l ? l.name : 'Needs a spot') + '</div></div><span class="pill">' + (i.qty !== '' ? esc(i.qty) : '›') + '</span></div>';
+  }).join('');
+  $('results').innerHTML = h + '<div id="coldRes" class="muted" style="margin-top:12px">Checking cold storage…</div>';
+  call('api_search', q).then(function (r) {
+    if (!$('coldRes')) return;
+    $('coldRes').outerHTML = r.cold.length ? '<div class="sect"><span>❄️ Cold storage (4°C / −20°C / −80°C)</span></div>' + r.cold.map(coldCard).join('') : (h ? '' : '<p class="muted">Nothing found.</p>');
+  }).catch(function () { if ($('coldRes')) $('coldRes').remove(); });
+}
+function coldCard(c) {
+  return '<div class="card"><div class="row"><b style="flex:1">' + esc(c.name) + '</b><span class="pill cold" style="flex:none">❄️ ' + esc(c.storage) + '</span></div>' +
+    '<div class="muted">' + esc(c.box || 'No box yet') + (c.location ? ' · ' + esc(c.location) : '') + '</div>' +
+    (c.vt ? '<div class="small" style="margin-top:4px">' + c.vt.split(/;\s*/).map(function (u) { return '<a href="' + esc(u) + '" target="_blank">Open in VialTrack ›</a>'; }).join(' · ') + '</div>' : '') + '</div>';
+}
+
+/* ================= a drawer or shelf ================= */
+function showLoc(id) {
+  var l = loc(id); if (!l) { toast('Unknown label'); return goHome(); }
+  CUR = id; screen('home', l.name, true, function () { showLoc(id); });
+  var its = itemsIn(id);
+  var h = '<div class="muted" style="margin:-4px 0 10px">' + esc(l.area) + ' · ' + its.length + ' item' + (its.length === 1 ? '' : 's') + '</div>';
+  h += '<div class="gallery">' + l.photos.map(function (p, k) {
+    return '<div class="ph"><img src="' + esc(p) + '" onclick="view(this.src)"><button class="x" onclick="delLocPhoto(\'' + esc(id) + '\',\'' + esc(l.photoIds[k]) + '\')" aria-label="Delete photo">✕</button></div>';
+  }).join('') + (l.photos.length < 3 ? '<button class="addph" onclick="takeLocPhoto(\'' + esc(id) + '\')"><span style="font-size:30px">📸</span>' + (l.photos.length ? 'Add photo<br>' + l.photos.length + ' of 3' : 'Add a photo<br>of the inside') + '</button>' : '') + '</div>';
+  if (l.photoUpdated) h += '<div class="muted small" style="margin:-4px 2px 10px">Photo updated ' + esc(l.photoUpdated) + '</div>';
+  h += '<div class="row" style="margin-bottom:6px"><button class="green" onclick="addFlow({locId:\'' + esc(id) + '\'})">＋ Add item here</button><button class="sec" onclick="scanLabel(showLoc)">📷 Scan another</button></div>';
+  h += '<div class="sect"><span>Inside</span><span>' + its.length + '</span></div>';
+  if (!its.length) h += '<div class="card muted">Nothing recorded here yet.</div>';
+  its.forEach(function (i) { h += itemCard(i); });
+  $('main').innerHTML = h;
+}
+function itemCard(i) {
+  var q = i.qty === '' ? null : Number(i.qty);
+  return '<div class="card"><b>' + esc(i.item) + '</b>' +
+    (i.description ? '<div class="muted small">' + esc(i.description) + '</div>' : '') +
+    (i.photos.length ? '<div class="thumbs">' + i.photos.map(function (p) { return '<img src="' + esc(small(p)) + '" onclick="view(\'' + esc(p) + '\')">'; }).join('') + '</div>' : '') +
+    '<div class="actions">' +
+    (q !== null && !isNaN(q)
+      ? '<span class="qty"><button onclick="setQty(\'' + i.id + '\',' + (q - 1) + ')" aria-label="Less">−</button><b>' + q + '</b><button onclick="setQty(\'' + i.id + '\',' + (q + 1) + ')" aria-label="More">＋</button></span>'
+      : '<button class="sec sm" onclick="askQty(\'' + i.id + '\')"># Count</button>') +
+    '<button class="sec sm" onclick="moveItem(\'' + i.id + '\')">↔ Move</button>' +
+    '<button class="sec sm" onclick="itemMenu(\'' + i.id + '\')">⋯ More</button></div>' +
+    (i.updated ? '<div class="muted small" style="margin-top:8px">Updated ' + esc(i.updated) + (i.by ? ' by ' + esc(i.by) : '') + '</div>' : '') + '</div>';
+}
+function itemMenu(id) {
+  var i = item(id);
+  openSheet('<h3>' + esc(i.item) + '</h3>' +
+    '<button class="sec full" id="mEdit" style="justify-content:flex-start">✎ Edit name or details</button><div style="height:8px"></div>' +
+    (i.photos.length < 3 ? '<button class="sec full" id="mPhoto" style="justify-content:flex-start">📸 Add a photo (' + i.photos.length + ' of 3)</button><div style="height:8px"></div>' : '') +
+    (i.photos.length ? '<button class="sec full" id="mDelPh" style="justify-content:flex-start">🗑 Remove the last photo</button><div style="height:8px"></div>' : '') +
+    '<button class="sec full danger" id="mRemove" style="justify-content:flex-start">➖ Remove: used up or thrown away</button>');
+  $('mEdit').onclick = function () { closeSheet(); editItem(id); };
+  if ($('mPhoto')) $('mPhoto').onclick = function () {
+    closeSheet();
+    needName(function () {
+      pickImage().then(function (f) { busy(true, 'Uploading photo…'); return toJpeg(f, 1600); })
+        .then(function (u) { return call('api_addItemPhoto', { itemId: id, data: b64(u), mime: 'image/jpeg', who: WHO }); })
+        .then(function (d) { setData(d); busy(false); toast('Photo added'); refresh(); }).catch(fail);
+    });
+  };
+  if ($('mDelPh')) $('mDelPh').onclick = function () {
+    closeSheet(); busy(true);
+    call('api_deleteItemPhoto', { itemId: id, fileId: i.photoIds[i.photoIds.length - 1], who: WHO }).then(function (d) { setData(d); busy(false); refresh(); }).catch(fail);
+  };
+  $('mRemove').onclick = function () {
+    $('mRemove').textContent = 'Tap again to confirm removal';
+    $('mRemove').onclick = function () {
+      closeSheet();
+      needName(function () { busy(true); call('api_removeItem', { itemId: id, who: WHO }).then(function (d) { setData(d); busy(false); toast('Removed'); refresh(); }).catch(fail); });
+    };
+  };
+}
+function refresh() { if (CUR) showLoc(CUR); else if ($('title').textContent === 'To place') showInbox(); else goHome(); }
+function setQty(id, q) {
+  if (q < 0) return;
+  needName(function () { busy(true); call('api_updateItem', { itemId: id, qty: q, who: WHO }).then(function (d) { setData(d); busy(false); refresh(); }).catch(fail); });
+}
+function askQty(id) {
+  openSheet('<h3>How many are there?</h3><input id="qv" type="number" inputmode="numeric" min="0" placeholder="e.g. 5"><div style="height:12px"></div><button class="full" id="qOk">Save</button>');
+  $('qv').focus();
+  $('qOk').onclick = function () { var v = $('qv').value; if (v === '') return; closeSheet(); setQty(id, Number(v)); };
+}
+function editItem(id) {
+  var i = item(id);
+  openSheet('<h3>Edit item</h3><label>Name</label><input id="en" value="' + esc(i.item) + '"><label>Details</label><input id="ed" value="' + esc(i.description) + '"><div style="height:14px"></div><button class="full" id="eOk">Save</button>');
+  $('eOk').onclick = function () {
+    needName(function () {
+      closeSheet(); busy(true);
+      call('api_updateItem', { itemId: id, item: $('en').value.trim(), description: $('ed').value.trim(), who: WHO }).then(function (d) { setData(d); busy(false); refresh(); }).catch(fail);
+    });
+  };
+}
+function moveItem(id) {
+  var i = item(id);
+  pickLocation('Move “' + i.item + '” to…', CUR, function (to) {
+    needName(function () { busy(true); call('api_moveItem', { itemId: id, toLoc: to, who: WHO }).then(function (d) { setData(d); busy(false); toast('Moved to ' + loc(to).name); refresh(); }).catch(fail); });
+  }, i.item + ' ' + i.description);
+}
+function takeLocPhoto(id) {
+  needName(function () {
+    pickImage().then(function (f) { busy(true, 'Uploading photo…'); return toJpeg(f, 1600); })
+      .then(function (u) { return call('api_uploadLocPhoto', { locId: id, data: b64(u), mime: 'image/jpeg', who: WHO }); })
+      .then(function (d) { setData(d); busy(false); toast('Photo saved'); showLoc(id); }).catch(fail);
+  });
+}
+function delLocPhoto(id, fileId) {
+  openSheet('<h3>Delete this photo?</h3><p class="muted">It is taken off this drawer or shelf. The file stays in the Lab Inventory Photos folder in Drive.</p><div class="row"><button class="sec" onclick="closeSheet()">Cancel</button><button style="background:var(--r)" id="dOk">Delete</button></div>');
+  $('dOk').onclick = function () {
+    closeSheet(); busy(true);
+    call('api_deleteLocPhoto', { locId: id, fileId: fileId, who: WHO }).then(function (d) { setData(d); busy(false); showLoc(id); }).catch(fail);
+  };
+}
+
+/* ================= to place (inbox) ================= */
+function showInbox() {
+  CUR = null; screen('inbox', 'To place', false, showInbox);
+  var its = inboxItems();
+  var h = '<p class="muted" style="margin-top:0">New purchases from the PI purchase sheet that don\'t have a clear drawer or shelf yet. Give each one a spot. It is added there, and the purchase sheet shows its new status.</p>';
+  if (!its.length) h += '<div class="ok">✅ Everything has a spot. Nothing to place.</div>';
+  its.forEach(function (i) {
+    var hint = i.hint || '', btns = '';
+    var amb = hint && hint.indexOf('NEW:') !== 0;
+    if (amb) btns = hint.split(',').filter(loc).map(function (id) { return '<button class="ghost sm" onclick="placeItem(\'' + i.id + '\',\'' + esc(id) + '\')">' + esc(loc(id).name) + '</button>'; }).join('');
+    else if (hint) btns = '<button class="ghost sm" onclick="placeAsNew(\'' + i.id + '\')">＋ Make “' + esc(hint.slice(4)) + '” a spot</button>';
+    h += '<div class="card"><b>' + esc(i.item) + '</b>' + (i.qty !== '' ? ' <span class="pill">' + esc(i.qty) + '</span>' : '') +
+      '<div class="muted small">' + esc(i.description) + '</div>' +
+      '<div class="hint" style="margin:10px 0 0">' + (amb ? '❓ The location could mean either of these. Which one?' : hint ? '✍️ Written in the sheet as <b>' + esc(hint.slice(4)) + '</b>' : '✍️ No location was written in the sheet') + '</div>' +
+      '<div class="actions">' + btns + '<button class="sm" onclick="placePick(\'' + i.id + '\')">📍 Choose a spot</button>' +
+      '<button class="sec sm danger" onclick="armRemove(this,\'' + i.id + '\')">Remove</button></div></div>';
+  });
+  $('main').innerHTML = h;
+}
+function armRemove(btn, id) {
+  if (!btn.dataset.armed) { btn.dataset.armed = 1; btn.textContent = 'Tap again'; return; }
+  needName(function () { busy(true); call('api_removeItem', { itemId: id, who: WHO }).then(function (d) { setData(d); busy(false); showInbox(); }).catch(fail); });
+}
+function placeItem(itemId, locId) {
+  needName(function () { busy(true); call('api_moveItem', { itemId: itemId, toLoc: locId, who: WHO }).then(function (d) { setData(d); busy(false); toast('Placed in ' + loc(locId).name); showInbox(); }).catch(fail); });
+}
+function placePick(itemId) { var i = item(itemId); pickLocation('Where is “' + i.item + '” kept?', null, function (id) { placeItem(itemId, id); }, i.item + ' ' + i.description); }
+function placeAsNew(itemId) {
+  var name = (item(itemId).hint || '').slice(4);
+  needName(function () {
+    busy(true);
+    call('api_addLocation', { type: 'Shelf', name: name, area: 'Other spots', who: WHO })
+      .then(function (d) { setData(d); return call('api_moveItem', { itemId: itemId, toLoc: d.newLocId, who: WHO }); })
+      .then(function (d) { setData(d); busy(false); toast('Created “' + name + '” and placed it there'); showInbox(); }).catch(fail);
+  });
+}
+
+/* ================= spot picker ================= */
+function pickLocation(title, exclude, done, hintText) {
+  var tab = localStorage.getItem('labTab') || 'Drawer';
+  openSheet('<h3>' + esc(title) + '</h3><div class="row"><button id="pkScan">📷 Scan its label</button><button class="sec" id="pkNew">＋ New spot</button></div>' +
+    '<div style="height:10px"></div><input id="pkQ" placeholder="🔎 Type N2, 51, tips, gloves…">' +
+    '<div id="pkSug"></div><div class="tabs" id="pkTabs" style="margin-top:10px"><button data-t="Drawer">🗄 Drawers</button><button data-t="Shelf">📚 Shelves</button></div><div id="pkList" style="margin-top:6px"></div>');
+  function card(l) {
+    return '<div class="opt" data-id="' + esc(l.id) + '">' + thumbHtml(l.photo, l.type === 'Shelf' ? '📚' : '🗄') + '<div style="min-width:0"><b>' + esc(l.name) + '</b> <span class="muted small">' + esc(l.area) + '</span>' +
+      '<div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(itemsIn(l.id).map(function (i) { return i.item; }).join(', ') || 'Empty') + '</div></div></div>';
+  }
+  function wire() { Array.prototype.forEach.call(document.querySelectorAll('#sheet .opt'), function (el) { el.onclick = function () { closeSheet(); done(el.dataset.id); }; }); }
+  function list() {
+    var q = $('pkQ').value.toLowerCase().trim();
+    $('pkTabs').classList.toggle('hide', !!q);
+    Array.prototype.forEach.call(document.querySelectorAll('#pkTabs button'), function (b) { b.classList.toggle('on', b.dataset.t === tab); });
+    var locs = D.locations.filter(function (l) { return l.id !== exclude; }), h = '';
+    if (q) {
+      var qq = q.replace(/^(drawer|shelf)\s*/, '');
+      locs.filter(function (l) {
+        var code = l.type === 'Drawer' ? l.id.split('-').slice(2).join('-').toLowerCase() : l.id.slice(2).toLowerCase();
+        return code === qq || (l.name + ' ' + l.area + ' ' + itemsIn(l.id).map(function (i) { return i.item; }).join(' ')).toLowerCase().indexOf(q) >= 0;
+      }).forEach(function (l) { h += card(l); });
+      if (!h) h = '<p class="muted">No match. Try another word, or tap ＋ New spot.</p>';
+    } else {
+      var groups = {}, order = [];
+      locs.filter(function (l) { return (l.type === 'Drawer') === (tab === 'Drawer'); }).forEach(function (l) { var a = l.area || 'Other'; if (!groups[a]) { groups[a] = []; order.push(a); } groups[a].push(l); });
+      order.forEach(function (a) { h += '<div class="sect"><span>' + esc(a) + '</span><span>' + groups[a].length + '</span></div>' + groups[a].map(card).join(''); });
+    }
+    $('pkList').innerHTML = h; wire();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#pkTabs button'), function (b) { b.onclick = function () { tab = b.dataset.t; localStorage.setItem('labTab', tab); list(); }; });
+  $('pkQ').oninput = list; list();
+  $('pkScan').onclick = function () { scanLabel(function (id) { closeSheet(); done(id); }); };
+  $('pkNew').onclick = function () { closeSheet(); newLocation(function (id) { done(id); }); };
+  if (hintText && hintText.trim()) {
+    call('api_suggest', hintText).then(function (r) {
+      var s = r.dry.filter(function (x) { return x.locId !== exclude && loc(x.locId); }).slice(0, 3);
+      if (!$('pkSug') || !s.length) return;
+      $('pkSug').innerHTML = '<div class="sect"><span>⭐ Suggested: similar items are here</span></div>' + s.map(function (x) { return card(loc(x.locId)); }).join('');
+      wire();
+    }).catch(function () {});
+  }
+}
+function newLocation(then) {
+  var areas = Array.from(new Set(D.locations.map(function (l) { return l.area; })));
+  openSheet('<h3>New drawer, shelf or spot</h3><div class="tabs"><button class="on" id="ntD">🗄 Drawer</button><button id="ntS">📚 Shelf / other spot</button></div>' +
+    '<label>Name</label><input id="nlN" placeholder="e.g. Drawer V2, Countertop, Cold room rack"><label>Area</label><input id="nlA" placeholder="e.g. Lab Aisle 2" list="areas"><datalist id="areas">' +
+    areas.map(function (a) { return '<option value="' + esc(a) + '">'; }).join('') + '</datalist><div style="height:14px"></div><button class="full" id="nlOk">Create</button>');
+  var type = 'Drawer';
+  $('ntD').onclick = function () { type = 'Drawer'; $('ntD').classList.add('on'); $('ntS').classList.remove('on'); };
+  $('ntS').onclick = function () { type = 'Shelf'; $('ntS').classList.add('on'); $('ntD').classList.remove('on'); };
+  $('nlOk').onclick = function () {
+    var n = $('nlN').value.trim(); if (!n) return;
+    needName(function () {
+      closeSheet(); busy(true);
+      call('api_addLocation', { type: type, name: n, area: $('nlA').value.trim(), who: WHO }).then(function (d) {
+        setData(d); busy(false); toast('Created. Print its label from Home › Print labels.');
+        if (then) then(d.newLocId); else showLoc(d.newLocId);
+      }).catch(fail);
+    });
+  };
+}
+
+/* ================= add a new item: 1 photos · 2 details · 3 where ================= */
+var ADD = null;
+function addFlow(opts) {
+  ADD = { photos: [], storage: 'Room', chosen: opts.locId || '', ai: null };
+  var presetCold = !!opts.cold;
+  var fromLoc = CUR && opts.locId;
+  CUR = null;
+  screen('add', 'Add new item', !!fromLoc, function () { addFlow(opts); });
+  var l = loc(ADD.chosen);
+  var h = (l ? '<div class="ok" style="margin-top:0">Adding to <b>' + esc(l.name) + '</b></div>' : '') +
+    '<div class="card"><div class="step"><span class="n">1</span><h3 style="margin:0">Photos of the item <span class="muted small" style="font-weight:400">(up to 3)</span></h3></div>' +
+    '<p class="muted small" style="margin:0 0 10px">Take the front label, the back label and the catalog/lot area. Hold the phone close so the text is sharp.</p>' +
+    '<div class="slots" id="slots"></div>' +
+    (D.aiEnabled ? '<button class="ghost full" id="readBtn" style="margin-top:10px" onclick="readPhotos()" disabled>✨ Fill in the details from the photos</button>'
+                 : '<div class="hint">Photo reading is off, so type the details below. Setup step 5 explains how to turn it on for free.</div>') +
+    '</div>' +
+    '<div class="card"><div class="step"><span class="n">2</span><h3 style="margin:0">Details</h3></div>' +
+    '<label>Item name *</label><input id="fName" placeholder="e.g. 200 µl filter tips" oninput="debSuggest()">' +
+    '<div class="row"><div><label>Company / brand</label><input id="fCompany"></div><div><label>Quantity</label><input id="fQty" inputmode="numeric" placeholder="e.g. 3"></div></div>' +
+    '<div class="row"><div><label>Catalog #</label><input id="fCat"></div><div><label>Lot #</label><input id="fLot"></div></div>' +
+    '<div class="row"><div><label>Size / amount</label><input id="fAmount" placeholder="e.g. 500 ml, 100/pk"></div><div><label>Expiry</label><input id="fExp" type="date"></div></div>' +
+    '<label>Notes</label><input id="fDesc" placeholder="e.g. Sterile, RNase free">' +
+    '</div>' +
+    '<div class="card"><div class="step"><span class="n">3</span><h3 style="margin:0">Where does it go?</h3></div>' +
+    '<div class="seg" id="seg">' + ['Room', '4C', '-20C', '-80C'].map(function (s) { return '<button data-s="' + s + '" class="' + (s === 'Room' ? 'on' : '') + '">' + (s === 'Room' ? '🏠 Room' : '❄️ ' + s.replace('C', '°C').replace('-', '−')) + '</button>'; }).join('') + '</div>' +
+    '<div id="dest"></div></div>' +
+    '<button class="green full" style="padding:16px;font-size:17px" onclick="saveAdd()">✓ Save item</button>';
+  $('main').innerHTML = h;
+  Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function (b) { b.onclick = function () { setStorage(b.dataset.s); }; });
+  renderSlots(); renderDest();
+  if (presetCold) setStorage('-20C');
+}
+function renderSlots() {
+  var h = '';
+  for (var k = 0; k < 3; k++) {
+    var p = ADD.photos[k];
+    h += p ? '<div class="slot"><img src="' + p + '"><button class="x" onclick="ADD.photos.splice(' + k + ',1);renderSlots()" aria-label="Remove photo">✕</button></div>'
+           : '<button class="slot" onclick="addPhoto()"' + (k > ADD.photos.length ? ' style="opacity:.45"' : '') + '><span style="font-size:26px">📸</span>' + (k === 0 ? 'Front' : k === 1 ? 'Back' : 'Cat / Lot') + '</button>';
+  }
+  $('slots').innerHTML = h;
+  if ($('readBtn')) $('readBtn').disabled = !ADD.photos.length;
+}
+function addPhoto() {
+  if (ADD.photos.length >= 3) return toast('Up to 3 photos');
+  pickImage().then(function (f) { return toJpeg(f, 1800, 0.88); }).then(function (u) {
+    ADD.photos.push(u); renderSlots();
+    if (D.aiEnabled && ADD.photos.length === 1 && !$('fName').value) toast('Add more photos, or tap ✨ to fill in the details');
+  }).catch(fail);
+}
+function readPhotos() {
+  if (!ADD.photos.length) return;
+  busy(true, 'Reading the label…');
+  call('api_readLabel', { images: ADD.photos.map(function (u) { return { data: b64(u), mime: 'image/jpeg' }; }) }).then(function (r) {
+    busy(false);
+    var set = function (id, v) { if ($(id) && v) $(id).value = v; };
+    set('fName', r.name); set('fCompany', r.company); set('fCat', r.cat_no); set('fLot', r.lot_no);
+    set('fAmount', r.amount); set('fDesc', r.description);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(r.expiry || '')) set('fExp', r.expiry);
+    ADD.ai = r;
+    setStorage({ '4C': '4C', '-20C': '-20C', '-80C': '-80C' }[r.storage] || 'Room');
+    toast('✨ Filled in. Please check before saving.');
+  }).catch(fail);
+}
+function setStorage(s) {
+  ADD.storage = s;
+  Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function (b) { b.classList.toggle('on', b.dataset.s === s); });
+  renderDest(); suggestNow();
+}
+function renderDest() {
+  if (ADD.storage === 'Room') {
+    $('dest').innerHTML = '<div id="chosen" style="margin-top:12px"></div><div id="sugg"></div>' +
+      '<button class="sec full" style="margin-top:6px" onclick="chooseSpot()">📍 Choose a drawer / shelf</button>';
+    showChosen();
+  } else {
+    var r = ADD.ai || {};
+    $('dest').innerHTML = '<div class="hint">❄️ <b>' + ADD.storage + '</b> items are logged in the inventory\'s Cold Items tab and sent to the Data Matrix automatically. The box position it gives fills in by itself.</div>' +
+      '<div class="row"><div><label>Kind</label><select id="cKind"><option>Reagent</option><option>Aliquot</option></select></div>' +
+      '<div><label>Type</label><select id="cType">' + ['Chemical (Powder)', 'Chemical Liquid', 'Antibody', 'Enzyme', 'Kit', 'Buffer', 'Media', 'Primer', 'Other'].map(function (t) { return '<option' + (t === r.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="row"><div><label>CAS #</label><input id="cCas" value="' + esc(r.cas_no || '') + '"></div><div><label>Purity</label><input id="cPurity" value="' + esc(r.purity || '') + '"></div></div>' +
+      '<div class="row"><div><label>Mol. weight</label><input id="cMw" value="' + esc(r.mol_wt || '') + '"></div><div><label>Vials</label><input id="cVials" inputmode="numeric"></div></div>' +
+      '<label>Box / slot (optional)</label><input id="cBox" list="boxList" placeholder="e.g. Case R16"><datalist id="boxList"></datalist>' +
+      '<div class="muted small" id="boxHint" style="margin-top:4px"></div><div id="sugg"></div>';
+    call('api_coldBoxes', ADD.storage).then(function (bx) {
+      if (!$('boxList')) return;
+      $('boxList').innerHTML = bx.map(function (b) { return '<option value="' + esc(b.box) + '">' + esc(b.n + ' items' + (b.location ? ' · ' + b.location : '')) + '</option>'; }).join('');
+      if (bx.length) $('boxHint').textContent = 'Most used at ' + ADD.storage + ': ' + bx.slice(0, 4).map(function (b) { return b.box; }).join(', ') + '. Check free slots in VialTrack.';
+    }).catch(function () {});
+  }
+}
+function showChosen() {
+  var el = $('chosen'); if (!el) return;
+  var l = loc(ADD.chosen);
+  el.innerHTML = l ? '<div class="opt on">' + thumbHtml(l.photo, '🗄') + '<div><b>✓ ' + esc(l.name) + '</b><div class="muted small">' + esc(l.area) + '</div></div></div>' : '';
+}
+function chooseSpot() { pickLocation('Where will you put it?', null, function (id) { ADD.chosen = id; showChosen(); suggestNow(); }, $('fName').value + ' ' + $('fDesc').value); }
+var sugT = null;
+function debSuggest() { clearTimeout(sugT); sugT = setTimeout(suggestNow, 500); }
+function suggestNow() {
+  var name = $('fName') ? $('fName').value.trim() : '';
+  if (!name || !$('sugg')) return;
+  call('api_suggest', name + ' ' + $('fDesc').value).then(function (r) {
+    if (!$('sugg')) return;
+    if (ADD.storage === 'Room') {
+      var s = r.dry.filter(function (x) { return x.locId !== ADD.chosen && loc(x.locId); }).slice(0, 3);
+      $('sugg').innerHTML = s.length ? '<div class="sect"><span>⭐ Suggested: similar items are here</span></div>' + s.map(function (x) {
+        var l = loc(x.locId);
+        return '<div class="opt" data-id="' + esc(l.id) + '">' + thumbHtml(l.photo, '🗄') + '<div style="min-width:0"><b>' + esc(l.name) + '</b><div class="muted small">Has: ' + esc(x.matches.join(', ')) + '</div></div></div>';
+      }).join('') : (ADD.chosen ? '' : '<div class="hint">Nothing similar is stored yet. Please choose where to put it.</div>');
+      Array.prototype.forEach.call(document.querySelectorAll('#sugg .opt'), function (el) { el.onclick = function () { ADD.chosen = el.dataset.id; showChosen(); suggestNow(); }; });
+    } else {
+      $('sugg').innerHTML = r.cold.length ? '<div class="sect"><span>Similar items already in cold storage</span></div>' + r.cold.map(function (c) {
+        var box = (c.box || '').split(/;\s*/)[0].split('_')[0];
+        return '<div class="opt" data-box="' + esc(box) + '"><div class="thumb">❄️</div><div><b>' + esc(c.name) + '</b> <span class="pill cold">' + esc(c.storage) + '</span><div class="muted small">' + esc(c.box || '') + (c.location ? ' · ' + esc(c.location) : '') + '</div></div></div>';
+      }).join('') + '<div class="muted small">Tap one to use the same box.</div>' : '';
+      Array.prototype.forEach.call(document.querySelectorAll('#sugg .opt'), function (el) { el.onclick = function () { if (el.dataset.box) { $('cBox').value = el.dataset.box; toast('Box set to ' + el.dataset.box); } }; });
+    }
+  }).catch(function () {});
+}
+function saveAdd() {
+  var name = $('fName').value.trim();
+  if (!name) { toast('Please add the item name'); $('fName').focus(); return; }
+  var photos = ADD.photos.map(function (u) { return { data: b64(u), mime: 'image/jpeg' }; });
+  needName(function () {
+    var qtyTxt = $('fQty').value.trim();
+    if (ADD.storage === 'Room') {
+      if (!ADD.chosen) { toast('Pick where it goes'); return chooseSpot(); }
+      var desc = [$('fDesc').value.trim(), $('fCompany').value.trim(), $('fAmount').value.trim(),
+        $('fCat').value.trim() && 'Cat ' + $('fCat').value.trim(), $('fLot').value.trim() && 'Lot ' + $('fLot').value.trim(),
+        $('fExp').value && 'Exp ' + $('fExp').value].filter(Boolean).join(' · ');
+      busy(true, photos.length ? 'Saving item and photos…' : 'Saving…');
+      call('api_addItem', { locId: ADD.chosen, item: name, description: desc, qty: /^\d+$/.test(qtyTxt) ? Number(qtyTxt) : '', photos: photos, who: WHO })
+        .then(function (d) { setData(d); busy(false); var to = ADD.chosen; toast('✅ Saved to ' + loc(to).name); STACK = [{ key: 'Lab Inventory', render: goHome }]; showLoc(to); }).catch(fail);
+    } else {
+      busy(true, 'Sending to ' + ADD.storage + ' storage…');
+      call('api_addCold', {
+        storage: ADD.storage, name: name, company: $('fCompany').value.trim(), cat_no: $('fCat').value.trim(), lot_no: $('fLot').value.trim(),
+        amount: $('fAmount').value.trim(), comment: [$('fDesc').value.trim(), $('fExp').value && 'Exp ' + $('fExp').value].filter(Boolean).join(' · '),
+        kind: $('cKind').value, type: $('cType').value, form: (ADD.ai && ADD.ai.form) || '', vials: $('cVials').value.trim() || qtyTxt,
+        cas_no: $('cCas').value.trim(), purity: $('cPurity').value.trim(), mol_wt: $('cMw').value.trim(), batch_no: (ADD.ai && ADD.ai.batch_no) || '',
+        box: $('cBox').value.trim(), photos: photos, who: WHO
+      }).then(function () {
+        busy(false);
+        screen('add', 'Saved', false, goHome);
+        $('main').innerHTML = '<div class="card" style="text-align:center;padding:26px 16px"><div style="font-size:46px">❄️</div><h2>Sent to ' + esc(ADD.storage) + ' storage</h2><p><b>' + esc(name) + '</b> was added to the Chemicals &amp; Reagents sheet.</p>' +
+          '<p class="muted">It is logged in the Cold Items tab and sent to the Data Matrix. The box position fills in by itself after the Data Matrix syncs.</p>' +
+          '<button class="full" onclick="addFlow({cold:true})">＋ Add another cold item</button><div style="height:8px"></div><button class="sec full" onclick="showCold()">❄️ See cold items and their positions</button></div>';
+      }).catch(fail);
+    }
+  });
+}
+
+/* ================= how it works ================= */
+function showHelp() {
+  CUR = null; screen('help', 'How it works', false, showHelp);
+  $('main').innerHTML =
+    '<h2>Three places to enter things. Everything ends up in one inventory.</h2>' +
+    '<div class="flow">' +
+    '<div class="card"><span class="i">🧾</span><div><b>1 · PI purchase sheet</b><div class="muted">The PI or lab manager types each purchase there, with its Location (N2, 51…). Every 15 minutes it is added to that drawer or shelf automatically. If the location isn\'t clear, it waits under <b>📍 To place</b>.</div></div></div>' +
+    '<div class="card"><span class="i">📱</span><div><b>2 · This app (technicians)</b><div class="muted">Scan a drawer label to see what\'s inside. Add, count, move or remove items. For new items, take up to 3 photos, tap ✨ to fill in the details, then pick a spot.</div></div></div>' +
+    '<div class="card"><span class="i">🧪</span><div><b>3 · VialTrack (vials, unchanged)</b><div class="muted">Keep scanning vials and cryoboxes in VialTrack as now. Their box locations show here under 🔎 Find.</div></div></div>' +
+    '<div class="arrow">▼ all of it lands in ▼</div>' +
+    '<div class="card" style="border-color:#c7d2fe;background:var(--b2)"><span class="i">📒</span><div><b>LAB_INVENTORY sheet: the one inventory</b><div class="muted"><b>🏠 Room temperature:</b> stays in the drawers and shelves. You can also add, move (LocationID dropdown) or delete items straight in the <b>Items</b> tab, and the Drawers and Shelves tabs and the Dashboard update by themselves.</div></div></div>' +
+    '<div class="arrow">▼ only cold items go on to ▼</div>' +
+    '<div class="card" style="border-color:#a5f3fc;background:#ecfeff"><span class="i">❄️</span><div><b>4°C · −20°C · −80°C → Data Matrix</b><div class="muted">Logged in the <b>Cold Items</b> tab and sent to SUPPLY_SHEET, which the Data Matrix reads. The code and box position the Data Matrix gives fill back into Cold Items (⏳ → ✅) and the purchase sheet.</div></div></div>' +
+    '</div>' +
+    '<div class="sect" style="margin-top:22px"><span>Everyday tasks</span></div>' +
+    '<div class="card"><b>“What\'s in this drawer?”</b><div class="muted">Point the phone camera at the drawer\'s QR label, or use Home › 📷 Scan a label.</div></div>' +
+    '<div class="card"><b>“Something new arrived”</b><div class="muted">＋ Add item › photos › ✨ › check the details › choose where it goes › Save.</div></div>' +
+    '<div class="card"><b>“I took the last box”</b><div class="muted">Scan the drawer › tap − on the item, or ⋯ More › Remove.</div></div>' +
+    '<div class="card"><b>“I moved things around”</b><div class="muted">Scan the drawer › ↔ Move on the item › scan or pick the new spot.</div></div>' +
+    '<div class="card"><b>“Where is X?”</b><div class="muted">🔎 Find › type any part of the name, brand or catalog number.</div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="sec" onclick="askName()">👤 Change my name</button><a class="btn sec" href="' + esc(APP_URL) + 'labels.html" target="_blank">🖨 Print labels</a></div>';
+}
+
+/* ================= start ================= */
+whoLabel();
+call('api_bootstrap').then(function (d) {
+  setData(d);
+  if (START_LOC && loc(START_LOC)) { STACK = [{ key: 'Lab Inventory', render: goHome }]; showLoc(START_LOC); }
+  else if (START_INBOX) showInbox(); else goHome();
+  if (!WHO) askName();
+}).catch(fail);
+</script>
+</body>
+</html>
