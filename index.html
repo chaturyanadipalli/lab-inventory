@@ -105,6 +105,7 @@
   .scanner .frame { position:absolute; left:50%; top:45%; width:min(68vw,320px); aspect-ratio:1; transform:translate(-50%,-50%); border:4px solid #fff; border-radius:24px; box-shadow:0 0 0 100vmax rgba(0,0,0,.45); }
   .scantop { position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:12px; padding:calc(12px + env(safe-area-inset-top)) 14px 12px; color:#fff; font-weight:600; }
   .scanbot { position:absolute; bottom:0; left:0; right:0; padding:16px 16px calc(22px + env(safe-area-inset-bottom)); text-align:center; color:#fff; display:flex; flex-direction:column; gap:12px; align-items:center; font-weight:600; }
+  .shutter { width:76px; height:76px; border-radius:50%; background:#fff !important; border:6px solid rgba(255,255,255,.45); background-clip:padding-box !important; padding:0; cursor:pointer; }
   .srcbtns { display:flex; flex-direction:column; gap:10px; }
   .srcbtns .big { font-size:17px; padding:16px; }
   .busy { position:fixed; inset:0; background:rgba(255,255,255,.8); display:flex; align-items:center; justify-content:center; z-index:50; font-weight:600; flex-direction:column; gap:12px; }
@@ -220,6 +221,10 @@ function thumbHtml(src, emoji) { return src ? '<img class="thumb" src="' + esc(s
 
 /* ================= images ================= */
 function pickImage() {
+  // Straight to the in-app camera; the picker is only a fallback.
+  return liveCamera().catch(function () { return pickImageChooser(); });
+}
+function pickImageChooser() {
   return new Promise(function (ok) {
     var old = $('srcPick'); if (old) old.remove();
     var o = document.createElement('div'); o.id = 'srcPick'; o.className = 'sheet'; o.style.zIndex = 45;
@@ -260,6 +265,35 @@ function decodeQR(file) {
       if (r && r.data) return r.data;
     }
     return null;
+  });
+}
+/* In-app camera with a shutter button (doesn't rely on the phone's photo picker). */
+function liveCamera() {
+  return new Promise(function (ok, bad) {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return bad(new Error('no camera'));
+    stopScan();
+    var el = document.createElement('div'); el.className = 'scanner';
+    el.innerHTML = '<video playsinline muted autoplay></video>' +
+      '<div class="scantop"><button class="iconbtn" id="camX" aria-label="Close">✕</button><span>Take a photo</span></div>' +
+      '<div class="scanbot"><button class="shutter" id="camShot" aria-label="Take photo"></button><button class="sec" id="camGal">🖼 Choose from gallery instead</button></div>';
+    document.body.appendChild(el);
+    SCAN = { on: true, el: el };
+    var me = SCAN, v = el.querySelector('video');
+    $('camX').onclick = stopScan;
+    $('camGal').onclick = function () { stopScan(); var inp = $('fileGallery'); inp.value = ''; inp.onchange = function () { if (inp.files && inp.files[0]) ok(inp.files[0]); }; inp.click(); };
+    $('camShot').onclick = function () {
+      if (!v.videoWidth) return;
+      var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob(function (blob) { stopScan(); ok(new File([blob], 'photo.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+    };
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      .then(function (stream) {
+        if (!me.on) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+        me.stream = stream; v.srcObject = stream;
+        var p = v.play(); if (p && p.catch) p.catch(function () {});
+      })
+      .catch(function (e) { stopScan(); toast('Camera blocked. Allow camera access for this site.'); bad(e); });
   });
 }
 function labelId(txt) {
