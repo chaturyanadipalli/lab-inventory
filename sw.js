@@ -1,7 +1,7 @@
 // Lab Inventory service worker: makes the app installable and opens it fast.
 // Pages are fetched fresh when online (so updates show up), with the saved copy as a fallback.
 // Data always comes live from Google Sheets; nothing from the sheet is stored here.
-const CACHE = 'lab-inventory-v3';
+const CACHE = 'lab-inventory-v4';
 const SHELL = ['./', 'index.html', 'labels.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'];
 self.addEventListener('install', e => {

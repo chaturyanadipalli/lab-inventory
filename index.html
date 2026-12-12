@@ -1002,16 +1002,30 @@ window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault()
 window.addEventListener('appinstalled', function () { INSTALL_EVT = null; var b = $('installCard'); if (b) b.remove(); toast('✅ Installed. Open it from your home screen.'); });
 function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
 function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function installHow() {
+  var ua = navigator.userAgent;
+  if (/GSA\/|FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|; wv\)|GoogleLens|Gmail/i.test(ua))
+    return 'This opened inside another app, which can\'t install it. Tap <b>⋯</b> or <b>⋮</b> and choose <b>Open in browser</b> (Safari or Chrome), then install from there.';
+  if (isIOS()) {
+    if (/CriOS/i.test(ua)) return 'In Chrome, tap <b>Share</b> <span aria-hidden="true">⬆︎</span> at the top right, then <b>Add to Home Screen</b>.';
+    if (/FxiOS|EdgiOS/i.test(ua)) return 'Open this page in <b>Safari</b>, tap <b>Share</b> <span aria-hidden="true">⬆︎</span>, then <b>Add to Home Screen</b>.';
+    return 'iPhone has no install button. Tap <b>Share</b> <span aria-hidden="true">⬆︎</span> at the bottom of Safari, scroll down, and tap <b>Add to Home Screen</b>.';
+  }
+  if (/SamsungBrowser/i.test(ua)) return 'Tap the menu <b>☰</b> at the bottom, then <b>Add page to</b> › <b>Home screen</b>.';
+  if (/Android/i.test(ua)) return 'Tap Chrome\'s menu <b>⋮</b> at the top right, then <b>Install app</b> or <b>Add to Home screen</b>.';
+  return 'In Chrome or Edge on a computer, click the install icon at the right end of the address bar.';
+}
 function injectInstall() {
-  if (isStandalone() || $('installCard') || !$('main')) return;
+  if (isStandalone() || !$('main')) return;
+  var old = $('installCard'); if (old) old.remove();
   var hidden = false; try { hidden = localStorage.getItem('labInstallHide') === '1'; } catch (e) {}
-  if (hidden || !(INSTALL_EVT || isIOS())) return;
+  if (hidden) return;
   var d = document.createElement('div'); d.id = 'installCard'; d.className = 'install';
-  d.innerHTML = '<img src="icons/icon-192.png" alt=""><div style="flex:1"><b>Get the Lab Inventory app</b><div class="small">' +
-    (INSTALL_EVT ? 'Opens full screen from your home screen, like a normal app.' : 'Tap <b>Share</b> <span aria-hidden="true">⬆︎</span> then <b>Add to Home Screen</b>.') + '</div></div>' +
+  d.innerHTML = '<img src="icons/icon-192.png" alt=""><div style="flex:1"><b>Put Lab Inventory on your home screen</b><div class="small">' +
+    (INSTALL_EVT ? 'Opens full screen, like a normal app.' : installHow()) + '</div></div>' +
     (INSTALL_EVT ? '<button id="installGo">Install</button>' : '') + '<button class="x" id="installX" aria-label="Hide">✕</button>';
   $('main').insertBefore(d, $('main').firstChild);
-  if ($('installGo')) $('installGo').onclick = function () { INSTALL_EVT.prompt(); INSTALL_EVT.userChoice.then(function () { INSTALL_EVT = null; d.remove(); }); };
+  if ($('installGo')) $('installGo').onclick = function () { INSTALL_EVT.prompt(); INSTALL_EVT.userChoice.then(function (c) { INSTALL_EVT = null; if (c && c.outcome === 'accepted') d.remove(); else injectInstall(); }); };
   $('installX').onclick = function () { try { localStorage.setItem('labInstallHide', '1'); } catch (e) {} d.remove(); };
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -1130,7 +1144,7 @@ function showHelp() {
     '<div class="card"><b>“Where is X?”</b><div class="muted">🔎 Find › type any part of the name, brand or catalog number, or ▮▮▮ scan the product barcode.</div></div>' +
     '<div class="card"><b>“Weekly audit”</b><div class="muted">🔎 Audit (bottom menu) › Start with the next one. Open the drawer, fix counts, tap Not here for anything missing, Confirm. The app takes you to the next drawer. Progress resets every Monday and is saved in the <b>Audit</b> tab.</div></div>' +
     '<div class="card"><b>“Put it on my home screen”</b><div class="muted"><b>iPhone:</b> open the app in Safari › Share ⬆︎ › Add to Home Screen. <b>Android:</b> tap Install on the Home screen banner, or Chrome menu ⋮ › Install app.</div></div>' +
-    '<div class="row" style="margin-top:12px"><button class="sec" onclick="askName()">👤 Change my name</button><a class="btn sec" href="' + esc(APP_URL) + 'labels.html" target="_blank">🖨 Print labels</a></div>';
+    '<div class="row" style="margin-top:12px"><button class="sec" onclick="try{localStorage.removeItem(\'labInstallHide\')}catch(e){};goHome()">📲 Install steps</button><button class="sec" onclick="askName()">👤 Change my name</button><a class="btn sec" href="' + esc(APP_URL) + 'labels.html" target="_blank">🖨 Print labels</a></div>';
 }
 
 /* ================= start ================= */
