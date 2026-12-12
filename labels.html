@@ -1,65 +1,91 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<script src="config.js"></script>
-<title>Lab labels</title>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab labels</title>
+<script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <style>
-  body { font-family: -apple-system, system-ui, Segoe UI, Roboto, sans-serif; margin: 0; }
-  .bar { padding: 12px 16px; background: #f6f8fa; border-bottom: 1px solid #d0d7de; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .bar select, .bar input, .bar button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #d0d7de; }
-  .bar button { background: #1f6feb; color: #fff; border: 0; font-weight: 600; cursor: pointer; }
-  .sheet { padding: 0.5in 0.19in; display: grid; justify-content: center; }
-  .lbl { box-sizing: border-box; display: flex; align-items: center; gap: 0.12in; overflow: hidden; border: 1px dashed #bbb; break-inside: avoid; page-break-inside: avoid; }
-  .lbl .qr { flex: none; }
-  .lbl .qr img, .lbl .qr canvas { width: 100% !important; height: 100% !important; display: block; }
-  .lbl .t { font-weight: 800; line-height: 1.1; }
-  .lbl .a { color: #444; margin-top: 3px; }
-  .lbl .id { color: #777; font-family: ui-monospace, Menlo, monospace; margin-top: 3px; }
-  /* Large: Avery 5163 / 8163, 2 x 5, 4in x 2in */
-  .L .sheet { grid-template-columns: repeat(2, 4in); grid-auto-rows: 2in; column-gap: 0.19in; }
-  .L .lbl { padding: 0.15in; } .L .qr { width: 1.6in; height: 1.6in; } .L .t { font-size: 18pt; } .L .a { font-size: 10pt; } .L .id { font-size: 8pt; }
-  /* Small: Avery 5160 / 8160, 3 x 10, 2.625in x 1in */
-  .S .sheet { grid-template-columns: repeat(3, 2.625in); grid-auto-rows: 1in; column-gap: 0.125in; }
-  .S .lbl { padding: 0.06in 0.1in; } .S .qr { width: 0.86in; height: 0.86in; } .S .t { font-size: 10.5pt; } .S .a { font-size: 7pt; } .S .id { font-size: 6pt; }
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #e5e7eb; }
+  .bar { position: sticky; top: 0; z-index: 2; padding: 12px 16px; background: #4338ca; color: #fff; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .bar select, .bar input, .bar button { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 8px; border: 0; }
+  .bar button { background: #fff; color: #4338ca; font-weight: 700; cursor: pointer; }
+  .bar label { display: flex; gap: 6px; align-items: center; }
+  .page { width: 8.5in; height: 11in; box-sizing: border-box; background: #fff; margin: 16px auto; display: grid; align-content: start; overflow: hidden; break-after: page; page-break-after: always; }
+  .page:last-child { break-after: auto; page-break-after: auto; }
+  .lbl { box-sizing: border-box; overflow: hidden; break-inside: avoid; }
+  .cut .lbl { outline: 1px dashed #aaa; }
+  .qr img, .qr canvas { width: 100% !important; height: 100% !important; display: block; image-rendering: pixelated; }
+  .n { font-weight: 800; line-height: 1.05; white-space: nowrap; }
+  .a { color: #333; line-height: 1.15; white-space: nowrap; }
+
+  /* Square 2 x 2 in, 12 per sheet (3 x 4), e.g. Avery 22806 */
+  .Q .page { padding: 0.625in; grid-template-columns: repeat(3, 2in); grid-auto-rows: 2in; column-gap: 0.625in; row-gap: 0.583in; }
+  .Q .lbl { display: flex; flex-direction: column; align-items: center; padding: 0.12in 0.1in 0.06in; border-radius: 0.1in; }
+  .Q .tx { width: 100%; text-align: center; }
+  .Q .qr { width: 1.4in; height: 1.4in; } .Q .n { font-size: 15pt; margin-top: 0.05in; } .Q .a { font-size: 10pt; }
+  /* Large 4 x 2 in, 10 per sheet (Avery 5163) */
+  .L .page { padding: 0.5in 0.156in; grid-template-columns: repeat(2, 4in); grid-auto-rows: 2in; column-gap: 0.188in; }
+  .L .lbl { display: flex; align-items: center; gap: 0.15in; padding: 0.18in; } .L .qr { flex: none; width: 1.64in; height: 1.64in; } .L .n { font-size: 20pt; } .L .a { font-size: 12pt; margin-top: 4px; }
+  /* Small 2.625 x 1 in, 30 per sheet (Avery 5160) */
+  .S .page { padding: 0.5in 0.1875in; grid-template-columns: repeat(3, 2.625in); grid-auto-rows: 1in; column-gap: 0.125in; }
+  .S .lbl { display: flex; align-items: center; gap: 0.08in; padding: 0.06in 0.1in; } .S .qr { flex: none; width: 0.86in; height: 0.86in; } .S .n { font-size: 11pt; } .S .a { font-size: 8pt; }
+
   @page { size: letter; margin: 0; }
-  @media print { .bar { display: none; } .lbl { border-color: transparent; } }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; } }
+  @media screen and (max-width: 8.6in) { .page { zoom: 0.45; } }
 </style>
 </head>
-<body class="L">
+<body class="Q cut">
 <div class="bar">
-  <b>QR labels</b>
-  <select id="size"><option value="L">Large 4×2 in (Avery 5163)</option><option value="S">Small 2.6×1 in (Avery 5160)</option></select>
+  <b>🖨 QR labels</b>
+  <select id="size">
+    <option value="Q">Square 2×2 in · 12 per sheet (Avery 22806)</option>
+    <option value="L">Large 4×2 in · 10 per sheet (Avery 5163)</option>
+    <option value="S">Small 2.6×1 in · 30 per sheet (Avery 5160)</option>
+  </select>
   <select id="type"><option value="">Drawers and shelves</option><option value="Drawer">Drawers only</option><option value="Shelf">Shelves only</option></select>
   <input id="q" placeholder="Filter, e.g. Aisle 2">
-  <button onclick="window.print()">🖨 Print</button>
-  <span id="n" style="color:#57606a"></span>
+  <label><input type="checkbox" id="cut" checked> Cut lines (plain paper)</label>
+  <button onclick="window.print()">Print</button>
+  <span id="n"></span>
 </div>
-<div class="sheet" id="sheet">Loading…</div>
+<div id="pages"><p style="text-align:center">Loading…</p></div>
 <script>
 var APP_URL = location.origin + location.pathname.replace(/[^\/]*$/, '');
+var PER = { Q: 12, L: 10, S: 30 };
 var LOCS = [];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function shortName(l) { return String(l.name || l.id).split(' · ')[0].trim(); }
+function shortArea(l) { return String(l.area || '').replace(/^Lab\s+/i, '').trim(); }
 function render() {
-  var t = document.getElementById('type').value, q = document.getElementById('q').value.toLowerCase();
+  var size = document.getElementById('size').value, t = document.getElementById('type').value, q = document.getElementById('q').value.toLowerCase();
+  document.body.className = size + (document.getElementById('cut').checked ? ' cut' : '');
   var list = LOCS.filter(function (l) { return (!t || l.type === t) && (!q || (l.name + ' ' + l.area + ' ' + l.id).toLowerCase().indexOf(q) >= 0); });
-  var el = document.getElementById('sheet');
-  el.innerHTML = list.map(function (l, i) {
-    return '<div class="lbl"><div class="qr" id="qr' + i + '"></div><div><div class="t">' + esc(l.name) + '</div><div class="a">' + esc(l.area) + '</div><div class="id">' + esc(l.id) + '</div></div></div>';
-  }).join('');
+  var per = PER[size], h = '';
+  for (var p = 0; p < list.length; p += per) {
+    h += '<div class="page">' + list.slice(p, p + per).map(function (l, k) {
+      return '<div class="lbl"><div class="qr" id="qr' + (p + k) + '"></div><div class="tx"><div class="n">' + esc(shortName(l)) + '</div><div class="a">' + esc(shortArea(l)) + '</div></div></div>';
+    }).join('') + '</div>';
+  }
+  document.getElementById('pages').innerHTML = h || '<p style="text-align:center">No labels match.</p>';
   list.forEach(function (l, i) {
-    new QRCode(document.getElementById('qr' + i), { text: APP_URL + '?loc=' + encodeURIComponent(l.id), width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+    new QRCode(document.getElementById('qr' + i), { text: APP_URL + '?loc=' + encodeURIComponent(l.id), width: 400, height: 400, correctLevel: QRCode.CorrectLevel.M });
   });
-  document.getElementById('n').textContent = list.length + ' labels';
+  // shrink long names so they never get cut off
+  Array.prototype.forEach.call(document.querySelectorAll('.n, .a'), function (el) {
+    var box = el.closest('.lbl'), max = size === 'Q' ? box.clientWidth - 8 : box.clientWidth - box.querySelector('.qr').offsetWidth - 30, fs = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > max && fs > 6) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+  });
+  document.getElementById('n').textContent = list.length + ' labels · ' + Math.ceil(list.length / per) + ' sheet' + (list.length > per ? 's' : '');
 }
-document.getElementById('size').onchange = function () { document.body.className = this.value; };
-document.getElementById('type').onchange = render;
+['size', 'type', 'cut'].forEach(function (id) { document.getElementById(id).onchange = render; });
 document.getElementById('q').oninput = render;
 fetch(window.LAB_API_URL, { method: 'POST', body: JSON.stringify({ fn: 'api_bootstrap', args: [] }) })
   .then(function (r) { return r.json(); })
   .then(function (j) { if (!j.ok) throw new Error(j.error); LOCS = j.result.locations; render(); })
-  .catch(function (e) { document.getElementById('sheet').textContent = 'Error: ' + e.message; });
+  .catch(function (e) { document.getElementById('pages').innerHTML = '<p style="text-align:center">Could not load: ' + esc(e.message) + '</p>'; });
 </script>
 </body>
 </html>

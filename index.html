@@ -4,6 +4,12 @@
 <title>Lab Inventory</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%AA%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#4338ca">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lab Inventory">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <script src="config.js"></script>
@@ -107,6 +113,18 @@
   .scanbot { position:absolute; bottom:0; left:0; right:0; padding:16px 16px calc(22px + env(safe-area-inset-bottom)); text-align:center; color:#fff; display:flex; flex-direction:column; gap:12px; align-items:center; font-weight:600; }
   .shutter { width:76px; height:76px; border-radius:50%; background:#fff !important; border:6px solid rgba(255,255,255,.45); background-clip:padding-box !important; padding:0; cursor:pointer; }
   .scanner .frame.wide { width:min(86vw,520px); aspect-ratio:auto; height:min(36vh,240px); }
+  .prog { height:12px; background:rgba(255,255,255,.3); border-radius:8px; overflow:hidden; margin-top:12px; }
+  .prog i { display:block; height:100%; background:#fff; border-radius:8px; }
+  .hero-photo { width:100%; max-height:220px; object-fit:cover; border-radius:16px; margin-bottom:10px; display:block; }
+  .aud .qty input { width:52px; border:0; text-align:center; font-size:17px; font-weight:700; padding:8px 0; background:#fff; }
+  .aud .miss { display:inline-flex; gap:8px; align-items:center; margin-top:8px; font-size:14px; color:var(--mut); font-weight:500; }
+  .aud .miss input { width:20px; height:20px; }
+  .aud.gone { opacity:.55; } .aud.gone b { text-decoration:line-through; }
+  .install { display:flex; align-items:center; gap:12px; background:#fff; border:2px solid #c7d2fe; border-radius:18px; padding:12px; margin-bottom:12px; }
+  .install img { width:48px; height:48px; border-radius:12px; }
+  .install button { flex:none; padding:10px 14px; }
+  .install .x { background:none !important; color:var(--mut); padding:6px; font-size:18px; }
+  .aud .qty input { border-radius:0; }
   .srcbtns { display:flex; flex-direction:column; gap:10px; }
   .srcbtns .big { font-size:17px; padding:16px; }
   .busy { position:fixed; inset:0; background:rgba(255,255,255,.8); display:flex; align-items:center; justify-content:center; z-index:50; font-weight:600; flex-direction:column; gap:12px; }
@@ -131,6 +149,7 @@
 <header>
   <button class="iconbtn hide" id="backBtn" onclick="goBack()" aria-label="Back">‹</button>
   <h1 id="title">Lab Inventory</h1>
+  <button class="iconbtn" id="helpBtn" onclick="showHelp()" aria-label="How it works" style="font-size:18px">❔</button>
   <button class="who" id="whoBtn" onclick="askName()"></button>
 </header>
 <main id="main"><div class="busy" style="position:static;background:none;height:50vh"><div class="spin"></div>Loading…</div></main>
@@ -139,7 +158,7 @@
   <button data-n="find" onclick="showFind()"><span class="i">🔎</span>Find</button>
   <button data-n="add" class="add" onclick="addFlow({})"><span class="i">＋</span>Add item</button>
   <button data-n="inbox" onclick="showInbox()"><span class="i">📍</span>To place<span class="badge hide" id="inboxBadge"></span></button>
-  <button data-n="help" onclick="showHelp()"><span class="i">❔</span>How it works</button>
+  <button data-n="audit" onclick="showAudit()"><span class="i">🔎</span>Audit<span class="badge hide" id="auditBadge"></span></button>
 </nav>
 <input type="file" id="fileQR" accept="image/*" capture="environment" class="hide">
 <input type="file" id="filePhoto" accept="image/*" capture="environment" class="hide">
@@ -516,6 +535,8 @@ function goHome() {
   });
   h += '<div class="row" style="margin-top:16px"><button class="sec" onclick="newLocation()">＋ New drawer / shelf</button><a class="btn sec" href="' + esc(APP_URL) + 'labels.html" target="_blank">🖨 Print labels</a></div>';
   $('main').innerHTML = h;
+  injectInstall();
+  if (!AUD) loadAudit().catch(function () {});
   call('api_coldLog').then(function (rows) { if ($('coldWaitN')) $('coldWaitN').textContent = rows.filter(function (r) { return !/✅/.test(r.status); }).length; }).catch(function () {});
 }
 function setTab(t) { localStorage.setItem('labTab', t); goHome(); }
@@ -975,6 +996,118 @@ function saveAdd() {
   });
 }
 
+/* ================= install as an app ================= */
+var INSTALL_EVT = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INSTALL_EVT = e; if ($('title') && $('title').textContent === 'Lab Inventory') injectInstall(); });
+window.addEventListener('appinstalled', function () { INSTALL_EVT = null; var b = $('installCard'); if (b) b.remove(); toast('✅ Installed. Open it from your home screen.'); });
+function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function injectInstall() {
+  if (isStandalone() || $('installCard') || !$('main')) return;
+  var hidden = false; try { hidden = localStorage.getItem('labInstallHide') === '1'; } catch (e) {}
+  if (hidden || !(INSTALL_EVT || isIOS())) return;
+  var d = document.createElement('div'); d.id = 'installCard'; d.className = 'install';
+  d.innerHTML = '<img src="icons/icon-192.png" alt=""><div style="flex:1"><b>Get the Lab Inventory app</b><div class="small">' +
+    (INSTALL_EVT ? 'Opens full screen from your home screen, like a normal app.' : 'Tap <b>Share</b> <span aria-hidden="true">⬆︎</span> then <b>Add to Home Screen</b>.') + '</div></div>' +
+    (INSTALL_EVT ? '<button id="installGo">Install</button>' : '') + '<button class="x" id="installX" aria-label="Hide">✕</button>';
+  $('main').insertBefore(d, $('main').firstChild);
+  if ($('installGo')) $('installGo').onclick = function () { INSTALL_EVT.prompt(); INSTALL_EVT.userChoice.then(function () { INSTALL_EVT = null; d.remove(); }); };
+  $('installX').onclick = function () { try { localStorage.setItem('labInstallHide', '1'); } catch (e) {} d.remove(); };
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+
+/* ================= weekly audit ================= */
+var AUD = null, AUDTAB = 'todo';
+function loadAudit() { return call('api_auditStatus').then(function (s) { AUD = s; auditBadge(); return s; }); }
+function checkedThisWeek(id) { var x = AUD && AUD.last[id]; return x && x.date.slice(0, 10) >= AUD.weekStart ? x : null; }
+function auditBadge() {
+  var b = $('auditBadge'); if (!b || !AUD) return;
+  var left = D.locations.filter(function (l) { return !checkedThisWeek(l.id); }).length;
+  b.textContent = left; b.classList.toggle('hide', !left);
+}
+function niceDate(s) {
+  var d = new Date(String(s).slice(0, 10) + 'T12:00:00'); if (isNaN(d)) return s;
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function showAudit() {
+  CUR = null; screen('audit', 'Weekly audit', false, showAudit);
+  if (AUD) renderAudit(); else $('main').innerHTML = '<div class="busy" style="position:static;background:none;height:30vh"><div class="spin"></div>Loading…</div>';
+  loadAudit().then(function () { if ($('title').textContent === 'Weekly audit') renderAudit(); }).catch(fail);
+}
+function nextUnchecked(after) {
+  var L = D.locations, i0 = after ? L.findIndex(function (l) { return l.id === after; }) + 1 : 0;
+  for (var k = 0; k < L.length; k++) { var l = L[(i0 + k) % L.length]; if (!checkedThisWeek(l.id)) return l; }
+  return null;
+}
+function renderAudit() {
+  var L = D.locations, done = L.filter(function (l) { return checkedThisWeek(l.id); }), pct = L.length ? Math.round(done.length * 100 / L.length) : 0;
+  var todo = L.filter(function (l) { return !checkedThisWeek(l.id); });
+  var h = '<div class="hello"><h2>🔎 Week of ' + esc(niceDate(AUD.weekStart)) + '</h2><div class="sub">' + done.length + ' of ' + L.length + ' drawers and shelves checked</div>' +
+    '<div class="prog"><i style="width:' + pct + '%"></i></div></div>' +
+    '<div class="row" style="margin:12px 0">' + (todo.length ? '<button class="green" onclick="auditLoc(nextUnchecked().id)">▶ Start with the next one</button>' : '<div class="ok" style="margin:0;flex:1">🎉 Everything is checked this week!</div>') +
+    '<button class="sec" onclick="scanLabel(auditLoc)">📷 Scan a label</button></div>' +
+    '<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><button class="' + (AUDTAB === 'todo' ? 'on' : '') + '" onclick="AUDTAB=\'todo\';renderAudit()">To check (' + todo.length + ')</button><button class="' + (AUDTAB === 'done' ? 'on' : '') + '" onclick="AUDTAB=\'done\';renderAudit()">Done (' + done.length + ')</button></div>';
+  var list = AUDTAB === 'todo' ? todo : done, area = null;
+  list.forEach(function (l) {
+    if (l.area !== area) { area = l.area; h += '<div class="sect"><span>' + esc(area || 'Other') + '</span></div>'; }
+    var x = AUD.last[l.id], c = areaColor(l.area), its = itemsIn(l.id);
+    var sub = checkedThisWeek(l.id) ? x.result + ' · ' + niceDate(x.date) + (x.who ? ' · ' + x.who : '') : (x ? 'Last checked ' + niceDate(x.date) : 'Never checked');
+    h += '<div class="card loc" style="--acc:' + c[0] + ';--acc2:' + c[1] + '" onclick="auditLoc(\'' + esc(l.id) + '\')">' + thumbHtml(l.photo, l.type === 'Shelf' ? '📚' : '🗄') +
+      '<div class="t"><b>' + esc(l.name.split(' · ')[0]) + '</b><div class="muted">' + esc(sub) + '</div></div><span class="pill">' + its.length + (its.length === 1 ? ' item' : ' items') + '</span></div>';
+  });
+  if (!list.length) h += '<p class="muted" style="text-align:center">' + (AUDTAB === 'todo' ? 'Nothing left to check.' : 'Nothing checked yet this week.') + '</p>';
+  $('main').innerHTML = h;
+}
+function auditLoc(id) {
+  var l = loc(id); if (!l) return toast('Unknown label');
+  if (!AUD) return loadAudit().then(function () { auditLoc(id); }).catch(fail);
+  CUR = null; screen('audit', 'Check ' + l.name.split(' · ')[0], true, function () { auditLoc(id); });
+  var its = itemsIn(id), x = AUD.last[id];
+  var h = (l.photo ? '<img class="hero-photo" src="' + esc(l.photo) + '" onclick="view(this.src)">' : '') +
+    '<div class="hint" style="margin-top:0">Open it and look inside. Fix any count that is wrong, tap <b>Not here</b> for anything missing, then confirm.' + (x ? '<br><span class="small">Last checked ' + esc(niceDate(x.date)) + (x.who ? ' by ' + esc(x.who) : '') + '</span>' : '') + '</div>';
+  if (!its.length) h += '<p class="muted">Nothing is listed here.</p>';
+  its.forEach(function (i, k) {
+    h += '<div class="card aud" id="ar' + k + '"><div class="row" style="align-items:center"><div style="flex:1"><b>' + esc(i.item) + '</b>' + (i.description ? '<div class="muted small">' + esc(i.description) + '</div>' : '') + '</div>' +
+      '<span class="qty"><button onclick="audStep(' + k + ',-1)" aria-label="Less">−</button><input id="aq' + k + '" inputmode="numeric" value="' + esc(i.qty) + '" placeholder="?" aria-label="Count"><button onclick="audStep(' + k + ',1)" aria-label="More">＋</button></span></div>' +
+      '<label class="miss"><input type="checkbox" id="am' + k + '" onchange="$(\'ar' + k + '\').classList.toggle(\'gone\',this.checked)"> Not here</label></div>';
+  });
+  h += '<button class="sec full" style="margin:6px 0 12px" onclick="addFlow({locId:\'' + esc(id) + '\'})">＋ Something here is not listed</button>' +
+    '<label>Notes (optional)</label><input id="aNote" placeholder="e.g. needs tidying, label torn">' +
+    '<button class="green full" style="padding:16px;font-size:17px;margin-top:14px" onclick="auditConfirm(\'' + esc(id) + '\')">✓ Confirm ' + esc(l.name.split(' · ')[0]) + '</button>';
+  $('main').innerHTML = h;
+}
+function audStep(k, d) {
+  var el = $('aq' + k), v = parseInt(el.value, 10); if (isNaN(v)) v = 0;
+  el.value = Math.max(0, v + d);
+}
+function auditConfirm(id) {
+  var its = itemsIn(id), qty = {}, missing = [];
+  its.forEach(function (i, k) {
+    if ($('am' + k).checked) { missing.push(i.id); return; }
+    var v = $('aq' + k).value.trim();
+    if (v !== '' && v !== String(i.qty)) qty[i.id] = /^\d+$/.test(v) ? Number(v) : v;
+  });
+  needName(function () {
+    busy(true, 'Saving check…');
+    call('api_auditCheck', { locId: id, who: WHO, qty: qty, missing: missing, note: $('aNote').value.trim() }).then(function (r) {
+      setData(r.data); AUD = r.status; auditBadge(); busy(false);
+      var n = Object.keys(qty).length + missing.length;
+      toast(n ? '✏️ Saved ' + n + ' fix' + (n > 1 ? 'es' : '') : '✅ Checked');
+      var nx = nextUnchecked(id);
+      STACK = [{ key: 'Weekly audit', render: showAudit }];
+      if (nx) auditNext(nx); else showAudit();
+    }).catch(fail);
+  });
+}
+function auditNext(nx) {
+  screen('audit', 'Weekly audit', false, showAudit);
+  $('main').innerHTML = '<div class="card" style="text-align:center;padding:26px 16px"><div style="font-size:44px">✅</div><h2>Saved</h2><p>Next up: <b>' + esc(nx.name.split(' · ')[0]) + '</b><br><span class="muted">' + esc(nx.area) + '</span></p>' +
+    '<button class="green full" onclick="auditLoc(\'' + esc(nx.id) + '\')">▶ Check ' + esc(nx.name.split(' · ')[0]) + '</button><div style="height:8px"></div>' +
+    '<button class="sec full" onclick="scanLabel(auditLoc)">📷 Scan a different label</button><div style="height:8px"></div><button class="sec full" onclick="showAudit()">See the list</button></div>';
+}
+
 /* ================= how it works ================= */
 function showHelp() {
   CUR = null; screen('help', 'How it works', false, showHelp);
@@ -994,7 +1127,9 @@ function showHelp() {
     '<div class="card"><b>“Something new arrived”</b><div class="muted">＋ Add item › photos › ✨ › check the details › choose where it goes › Save.</div></div>' +
     '<div class="card"><b>“I took the last box”</b><div class="muted">Scan the drawer › tap − on the item, or ⋯ More › Remove.</div></div>' +
     '<div class="card"><b>“I moved things around”</b><div class="muted">Scan the drawer › ↔ Move on the item › scan or pick the new spot.</div></div>' +
-    '<div class="card"><b>“Where is X?”</b><div class="muted">🔎 Find › type any part of the name, brand or catalog number.</div></div>' +
+    '<div class="card"><b>“Where is X?”</b><div class="muted">🔎 Find › type any part of the name, brand or catalog number, or ▮▮▮ scan the product barcode.</div></div>' +
+    '<div class="card"><b>“Weekly audit”</b><div class="muted">🔎 Audit (bottom menu) › Start with the next one. Open the drawer, fix counts, tap Not here for anything missing, Confirm. The app takes you to the next drawer. Progress resets every Monday and is saved in the <b>Audit</b> tab.</div></div>' +
+    '<div class="card"><b>“Put it on my home screen”</b><div class="muted"><b>iPhone:</b> open the app in Safari › Share ⬆︎ › Add to Home Screen. <b>Android:</b> tap Install on the Home screen banner, or Chrome menu ⋮ › Install app.</div></div>' +
     '<div class="row" style="margin-top:12px"><button class="sec" onclick="askName()">👤 Change my name</button><a class="btn sec" href="' + esc(APP_URL) + 'labels.html" target="_blank">🖨 Print labels</a></div>';
 }
 
@@ -1003,7 +1138,7 @@ whoLabel();
 call('api_bootstrap').then(function (d) {
   setData(d);
   if (START_LOC && loc(START_LOC)) { STACK = [{ key: 'Lab Inventory', render: goHome }]; showLoc(START_LOC); }
-  else if (START_INBOX) showInbox(); else goHome();
+  else if (START_INBOX) showInbox(); else if (QS.get('audit')) showAudit(); else if (QS.get('add')) { STACK = [{ key: 'Lab Inventory', render: goHome }]; addFlow({}); } else goHome();
   if (!WHO) askName();
 }).catch(fail);
 </script>
