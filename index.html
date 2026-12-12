@@ -106,6 +106,7 @@
   .scantop { position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:12px; padding:calc(12px + env(safe-area-inset-top)) 14px 12px; color:#fff; font-weight:600; }
   .scanbot { position:absolute; bottom:0; left:0; right:0; padding:16px 16px calc(22px + env(safe-area-inset-bottom)); text-align:center; color:#fff; display:flex; flex-direction:column; gap:12px; align-items:center; font-weight:600; }
   .shutter { width:76px; height:76px; border-radius:50%; background:#fff !important; border:6px solid rgba(255,255,255,.45); background-clip:padding-box !important; padding:0; cursor:pointer; }
+  .scanner .frame.wide { width:min(86vw,520px); aspect-ratio:auto; height:min(36vh,240px); }
   .srcbtns { display:flex; flex-direction:column; gap:10px; }
   .srcbtns .big { font-size:17px; padding:16px; }
   .busy { position:fixed; inset:0; background:rgba(255,255,255,.8); display:flex; align-items:center; justify-content:center; z-index:50; font-weight:600; flex-direction:column; gap:12px; }
@@ -364,6 +365,120 @@ function scanLabel(then) {
   }
 }
 
+/* ================= product barcodes ================= */
+var BC_READER = null;
+function bcReader() {
+  if (BC_READER || typeof ZXing === 'undefined') return BC_READER;
+  var hints = new Map(), F = ZXing.BarcodeFormat;
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.DATA_MATRIX, F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.QR_CODE, F.ITF]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  hints.set(ZXing.DecodeHintType.ASSUME_GS1, true);
+  BC_READER = new ZXing.MultiFormatReader(); BC_READER.setHints(hints);
+  return BC_READER;
+}
+function bcDecodeImageData(img, w, h) {
+  var r = bcReader(); if (!r) return null;
+  var lum = new Uint8ClampedArray(w * h), d = img.data;
+  for (var i = 0, j = 0; i < lum.length; i++, j += 4) lum[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  try {
+    var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(lum, w, h)));
+    var res = r.decodeWithState(bmp);
+    return res ? { text: res.getText(), format: String(ZXing.BarcodeFormat[res.getBarcodeFormat()] || '') } : null;
+  } catch (e) { return null; }
+}
+/* GS1 codes on Sigma, Thermo, etc. boxes: (01) product, (10) lot, (17) expiry, (240) catalog #. */
+var GS1_FIXED = { '00': 18, '01': 14, '02': 14, '11': 6, '12': 6, '13': 6, '15': 6, '16': 6, '17': 6, '20': 2 };
+var GS1_VAR3 = ['240', '241', '242', '250', '251', '400', '401', '403', '422'];
+function parseGS1(raw) {
+  var s = String(raw || '').trim(), out = {};
+  if (/^\(\d{2,4}\)/.test(s)) {           // human-readable form: (01)...(10)...
+    var re = /\((\d{2,4})\)([^(]*)/g, m;
+    while ((m = re.exec(s))) out[m[1]] = m[2].trim();
+    return Object.keys(out).length ? out : null;
+  }
+  s = s.replace(/^\][A-Za-z]\d/, '').replace(/^\u001d/, '');
+  var i = 0, n = 0;
+  while (i < s.length && n++ < 12) {
+    var ai = s.substr(i, 2), len = GS1_FIXED[ai];
+    if (len) { out[ai] = s.substr(i + 2, len); i += 2 + len; if (s[i] === '\u001d') i++; continue; }
+    var a3 = s.substr(i, 3), a4 = s.substr(i, 4), key;
+    if (ai === '10' || ai === '21' || ai === '22' || ai === '30' || ai === '37' || /^9\d$/.test(ai)) key = ai;
+    else if (GS1_VAR3.indexOf(a3) >= 0) key = a3;
+    else if (/^(310|320|330)\d$/.test(a4)) { out[a4] = s.substr(i + 4, 6); i += 10; if (s[i] === '\u001d') i++; continue; }
+    else break;
+    var start = i + key.length, end = s.indexOf('\u001d', start); if (end < 0) end = s.length;
+    out[key] = s.slice(start, end); i = end + 1;
+  }
+  return (out['01'] || out['10'] || out['240']) ? out : null;
+}
+function gs1Date(v) {   // YYMMDD, DD may be 00 (= end of month)
+  if (!/^\d{6}$/.test(v || '')) return '';
+  var y = 2000 + Number(v.slice(0, 2)), m = Number(v.slice(2, 4)), d = Number(v.slice(4, 6));
+  if (m < 1 || m > 12) return '';
+  if (!d) d = new Date(y, m, 0).getDate();
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+/** Turns a scanned code into {key, cat, lot, exp, gtin, raw}. key identifies the product (not the lot). */
+function readBarcode(text, format) {
+  var g = parseGS1(text), o = { raw: text, format: format || '' };
+  if (g) {
+    o.gtin = g['01'] || ''; o.lot = g['10'] || ''; o.exp = gs1Date(g['17']) || ''; o.cat = g['240'] || g['241'] || '';
+    o.key = o.gtin || o.cat || text;
+  } else {
+    var t = String(text).trim();
+    if (/^\d{8,14}$/.test(t)) o.gtin = t; else o.cat = t.length <= 30 ? t : '';
+    o.key = t;
+  }
+  return o;
+}
+var ZX_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js', ZX_P = null;
+function loadZXing() {
+  if (typeof ZXing !== 'undefined') return Promise.resolve();
+  if (!ZX_P) ZX_P = new Promise(function (ok, bad) {
+    var sc = document.createElement('script'); sc.src = ZX_URL; sc.onload = ok;
+    sc.onerror = function () { ZX_P = null; bad(new Error('Could not load the barcode reader. Check your internet.')); };
+    document.head.appendChild(sc);
+  });
+  return ZX_P;
+}
+/** Live camera that reads product barcodes (1D and 2D). then({key, cat, lot, exp, gtin, raw, format}) */
+function scanBarcode(then, title) {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return toast('This phone browser cannot open the camera here');
+  stopScan();
+  var el = document.createElement('div'); el.className = 'scanner';
+  el.innerHTML = '<video playsinline muted autoplay></video><div class="frame wide"></div>' +
+    '<div class="scantop"><button class="iconbtn" id="scanX" aria-label="Close">✕</button><span>' + esc(title || 'Scan the barcode on the box') + '</span></div>' +
+    '<div class="scanbot"><div id="scanMsg">Starting camera…</div><div class="small" style="opacity:.85;font-weight:400">Works with the striped barcode or the small square code. Hold it flat, about a hand away.</div></div>';
+  document.body.appendChild(el);
+  SCAN = { on: true, el: el, last: 0 };
+  var me = SCAN, v = el.querySelector('video'), c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+  $('scanX').onclick = stopScan;
+  Promise.all([loadZXing(), navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })])
+    .then(function (r) {
+      var stream = r[1];
+      if (!me.on) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      me.stream = stream; v.srcObject = stream;
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+      $('scanMsg').textContent = 'Looking for a barcode…';
+      tick();
+    })
+    .catch(function (e) { stopScan(); toast(/barcode reader/.test(e && e.message) ? e.message : 'Camera blocked. Allow camera access for this site.'); });
+  function tick() {
+    if (!me.on) return;
+    requestAnimationFrame(tick);
+    var t = Date.now(); if (t - me.last < 180 || v.readyState < 2 || !v.videoWidth) return; me.last = t;
+    var vw = v.videoWidth, vh = v.videoHeight, cw = Math.round(vw * 0.9), ch = Math.round(vh * 0.6);
+    var s = Math.min(1, 1100 / cw);
+    c.width = Math.round(cw * s); c.height = Math.round(ch * s);
+    ctx.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+    var r = bcDecodeImageData(ctx.getImageData(0, 0, c.width, c.height), c.width, c.height);
+    if (!r || !r.text) return;
+    if (/[?&]loc=/.test(r.text)) { $('scanMsg').textContent = 'That is a drawer label. Scan the product\'s barcode.'; return; }
+    if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
+    stopScan(); then(readBarcode(r.text, r.format));
+  }
+}
+
 /* ================= home ================= */
 var PALETTE = [['#4f46e5', '#eef2ff'], ['#059669', '#ecfdf5'], ['#d97706', '#fff7e6'], ['#db2777', '#fdf2f8'], ['#0891b2', '#ecfeff'], ['#7c3aed', '#f5f3ff'], ['#65a30d', '#f7fee7']];
 function areaColor(area) {
@@ -434,7 +549,7 @@ function showCold() {
 function showFind() {
   CUR = null; screen('find', 'Find an item', false, showFind);
   $('main').innerHTML = '<input id="q" placeholder="🔎 Item, brand, catalog #, drawer…" enterkeyhint="search">' +
-    '<div class="row" style="margin-top:10px"><button class="sec" onclick="scanLabel(showLoc)">📷 Scan a label instead</button></div><div id="results" style="margin-top:6px"></div>';
+    '<div class="row" style="margin-top:10px"><button class="sec" onclick="scanLabel(showLoc)">📷 Scan a drawer label</button><button class="sec" onclick="findByBarcode()">▮▮▮ Scan a product barcode</button></div><div id="results" style="margin-top:6px"></div>';
   var t = null;
   $('q').oninput = function () { clearTimeout(t); t = setTimeout(doSearch, 350); };
   $('q').focus();
@@ -456,6 +571,27 @@ function doSearch() {
     if (!$('coldRes')) return;
     $('coldRes').outerHTML = r.cold.length ? '<div class="sect"><span>❄️ Cold storage (4°C / −20°C / −80°C)</span></div>' + r.cold.map(coldCard).join('') : (h ? '' : '<p class="muted">Nothing found.</p>');
   }).catch(function () { if ($('coldRes')) $('coldRes').remove(); });
+}
+function findByBarcode() {
+  scanBarcode(function (b) {
+    busy(true, 'Looking it up…');
+    call('api_lookupBarcode', { key: b.key, cat: b.cat }).then(function (r) {
+      busy(false);
+      if (!$('results')) showFind();
+      var k = r.known, h = '';
+      if (r.where.length) {
+        h = '<div class="sect"><span>' + esc(k ? k.name : 'This product') + ' is in</span></div>' + r.where.map(function (w) {
+          var l = loc(w.locId);
+          return '<div class="card loc" onclick="showLoc(\'' + esc(w.locId) + '\')">' + thumbHtml(l && l.photo, '📦') + '<div class="t"><b>' + esc(w.locName) + '</b><div class="muted">' + esc(w.item) + '</div></div><span class="pill">' + (w.qty !== '' ? esc(w.qty) : '›') + '</span></div>';
+        }).join('');
+        $('results').innerHTML = h;
+      } else if (k) {
+        $('q').value = k.name; doSearch();
+      } else {
+        $('results').innerHTML = '<div class="hint">We haven\'t seen this barcode yet' + (b.cat ? ' (catalog # ' + esc(b.cat) + ')' : '') + '. Add the item once with the barcode and it will be found next time.</div><button class="green full" style="margin-top:10px" onclick="addFlow({})">＋ Add it now</button>';
+      }
+    }).catch(fail);
+  }, 'Scan a product barcode to find it');
 }
 function coldCard(c) {
   return '<div class="card"><div class="row"><b style="flex:1">' + esc(c.name) + '</b><span class="pill cold" style="flex:none">❄️ ' + esc(c.storage) + '</span></div>' +
@@ -664,7 +800,7 @@ function newLocation(then) {
 /* ================= add a new item: 1 photos · 2 details · 3 where ================= */
 var ADD = null;
 function addFlow(opts) {
-  ADD = { photos: [], storage: 'Room', chosen: opts.locId || '', ai: null };
+  ADD = { photos: [], storage: 'Room', chosen: opts.locId || '', ai: null, barcode: null };
   var presetCold = !!opts.cold;
   var fromLoc = CUR && opts.locId;
   CUR = null;
@@ -673,6 +809,7 @@ function addFlow(opts) {
   var h = (l ? '<div class="ok" style="margin-top:0">Adding to <b>' + esc(l.name) + '</b></div>' : '') +
     '<div class="card"><div class="step"><span class="n">1</span><h3 style="margin:0">Photos of the item <span class="muted small" style="font-weight:400">(up to 3)</span></h3></div>' +
     '<p class="muted small" style="margin:0 0 10px">Take the front label, the back label and the catalog/lot area. Hold the phone close so the text is sharp.</p>' +
+    '<button class="full" id="bcBtn" style="margin-bottom:10px" onclick="addScanBarcode()">▮▮▮ Scan the barcode on the box</button><div id="bcInfo"></div>' +
     '<div class="slots" id="slots"></div>' +
     (D.aiEnabled ? '<button class="ghost full" id="readBtn" style="margin-top:10px" onclick="readPhotos()" disabled>✨ Fill in the details from the photos</button>'
                  : '<div class="hint">Photo reading is off, so type the details below. Setup step 5 explains how to turn it on for free.</div>') +
@@ -692,6 +829,30 @@ function addFlow(opts) {
   Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function (b) { b.onclick = function () { setStorage(b.dataset.s); }; });
   renderSlots(); renderDest();
   if (presetCold) setStorage('-20C');
+}
+function addScanBarcode() {
+  scanBarcode(function (b) {
+    ADD.barcode = b;
+    function fill(id, v) { if (v && $(id) && !$(id).value.trim()) $(id).value = v; }
+    fill('fCat', b.cat); fill('fLot', b.lot); fill('fExp', b.exp);
+    var got = [b.cat && 'catalog #', b.lot && 'lot #', b.exp && 'expiry'].filter(Boolean);
+    $('bcInfo').innerHTML = '<div class="hint">Barcode read' + (got.length ? ': filled in ' + got.join(', ') : '') + '. Checking if we have seen it before…</div>';
+    call('api_lookupBarcode', { key: b.key, cat: b.cat }).then(function (r) {
+      var k = r.known, h = '';
+      if (k) {
+        fill('fName', k.name); fill('fCompany', k.company); fill('fCat', k.cat); fill('fAmount', k.amount);
+        if (k.storage && k.storage !== 'Room' && ADD.storage === 'Room') setStorage(k.storage);
+        h = '<div class="ok" style="margin-top:0">✅ Known item: <b>' + esc(k.name) + '</b>. Details filled in.';
+        if (r.where.length) h += '<br>Already in: ' + r.where.map(function (w) { return '<b>' + esc(w.locName) + '</b>' + (w.qty !== '' ? ' (' + esc(w.qty) + ')' : ''); }).join(', ');
+        h += '</div>';
+        if (ADD.storage === 'Room' && !ADD.chosen && r.where.length) { ADD.chosen = r.where[0].locId; renderDest(); }
+        debSuggest();
+      } else {
+        h = '<div class="hint">🆕 New barcode' + (got.length ? ' (' + got.join(', ') + ' filled in)' : '') + '. Fill in the rest once and next time this barcode fills everything in by itself.</div>';
+      }
+      if ($('bcInfo')) $('bcInfo').innerHTML = h;
+    }).catch(function () { if ($('bcInfo')) $('bcInfo').innerHTML = '<div class="hint">Barcode read' + (got.length ? ': filled in ' + got.join(', ') : '') + '.</div>'; });
+  });
 }
 function renderSlots() {
   var h = '';
@@ -779,6 +940,7 @@ function suggestNow() {
     }
   }).catch(function () {});
 }
+function bcPayload() { var b = ADD && ADD.barcode; return b ? { key: b.key, cat: b.cat || '', lot: b.lot || '', format: b.format || '' } : null; }
 function saveAdd() {
   var name = $('fName').value.trim();
   if (!name) { toast('Please add the item name'); $('fName').focus(); return; }
@@ -791,7 +953,8 @@ function saveAdd() {
         $('fCat').value.trim() && 'Cat ' + $('fCat').value.trim(), $('fLot').value.trim() && 'Lot ' + $('fLot').value.trim(),
         $('fExp').value && 'Exp ' + $('fExp').value].filter(Boolean).join(' · ');
       busy(true, photos.length ? 'Saving item and photos…' : 'Saving…');
-      call('api_addItem', { locId: ADD.chosen, item: name, description: desc, qty: /^\d+$/.test(qtyTxt) ? Number(qtyTxt) : '', photos: photos, who: WHO })
+      call('api_addItem', { locId: ADD.chosen, item: name, description: desc, qty: /^\d+$/.test(qtyTxt) ? Number(qtyTxt) : '', photos: photos, who: WHO,
+        company: $('fCompany').value.trim(), cat_no: $('fCat').value.trim(), amount: $('fAmount').value.trim(), barcode: bcPayload() })
         .then(function (d) { setData(d); busy(false); var to = ADD.chosen; toast('✅ Saved to ' + loc(to).name); STACK = [{ key: 'Lab Inventory', render: goHome }]; showLoc(to); }).catch(fail);
     } else {
       busy(true, 'Sending to ' + ADD.storage + ' storage…');
@@ -800,7 +963,7 @@ function saveAdd() {
         amount: $('fAmount').value.trim(), comment: [$('fDesc').value.trim(), $('fExp').value && 'Exp ' + $('fExp').value].filter(Boolean).join(' · '),
         kind: $('cKind').value, type: $('cType').value, form: (ADD.ai && ADD.ai.form) || '', vials: $('cVials').value.trim() || qtyTxt,
         cas_no: $('cCas').value.trim(), purity: $('cPurity').value.trim(), mol_wt: $('cMw').value.trim(), batch_no: (ADD.ai && ADD.ai.batch_no) || '',
-        box: $('cBox').value.trim(), photos: photos, who: WHO
+        box: $('cBox').value.trim(), photos: photos, who: WHO, barcode: bcPayload()
       }).then(function () {
         busy(false);
         screen('add', 'Saved', false, goHome);
