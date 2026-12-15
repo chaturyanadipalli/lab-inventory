@@ -3,7 +3,7 @@
 <head>
 <title>Lab Inventory</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%AA%3C/text%3E%3C/svg%3E">
-<meta name="theme-color" content="#4338ca">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,21 +15,23 @@
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <style>
-  :root { --b:#4f46e5; --b2:#eef2ff; --g:#059669; --g2:#ecfdf5; --r:#e11d48; --y2:#fff7e6; --bg:#f3f4fb; --line:#e5e7f0; --ink:#1e1b4b; --mut:#6b7280; --rad:18px;
-          --grad:linear-gradient(135deg,#4338ca 0%,#7c3aed 55%,#db2777 120%); }
+  :root { --b:#0f766e; --b2:#e6f4f1; --g:#0f766e; --g2:#e7f6ee; --r:#dc2626; --y2:#fff8eb; --bg:#f5f7f8; --line:#e2e8ec; --ink:#0f172a; --mut:#64748b; --rad:16px;
+          --grad:#0f766e; --acc:#f59e0b; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
-  header { position:sticky; top:0; z-index:10; background:var(--grad); color:#fff; box-shadow:0 2px 10px rgba(67,56,202,.25); height:58px; display:flex; align-items:center; gap:6px; padding:0 10px; }
+  header { position:sticky; top:0; z-index:10; background:#fff; color:var(--ink); border-bottom:1px solid var(--line); height:56px; display:flex; align-items:center; gap:6px; padding:0 10px; padding-top:env(safe-area-inset-top); box-sizing:content-box; }
   header h1 { font-size:18px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .iconbtn { background:rgba(255,255,255,.15); border:0; font-size:26px; width:40px; height:40px; border-radius:12px; color:#fff; cursor:pointer; padding:0; }
-  .who { font-size:13px; background:rgba(255,255,255,.18); border:0; border-radius:20px; padding:7px 12px; color:#fff; cursor:pointer; font-weight:500; }
+  .iconbtn { background:var(--bg); border:0; font-size:24px; width:40px; height:40px; border-radius:12px; color:var(--ink); cursor:pointer; padding:0; }
+  .who { font-size:13px; background:var(--bg); border:0; border-radius:20px; padding:8px 12px; color:var(--ink); cursor:pointer; font-weight:600; }
+  .scanner .iconbtn { background:rgba(255,255,255,.18); color:#fff; }
   main { padding:14px 14px 110px; max-width:760px; margin:0 auto; }
   nav { position:fixed; bottom:0; left:0; right:0; z-index:10; background:#fff; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); }
   nav button { background:none !important; border:0; font:inherit; font-size:11.5px; color:var(--mut); display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 0; cursor:pointer; position:relative; font-weight:500; }
   nav button .i { font-size:22px; line-height:1; }
   nav button.on { color:var(--b); font-weight:700; }
   nav button.on .i { transform:translateY(-2px); }
-  nav button.add .i { background:var(--grad); color:#fff; width:50px; height:50px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin-top:-24px; box-shadow:0 4px 12px rgba(37,99,235,.35); font-size:28px; }
+  nav button.add .i { background:var(--b); color:#fff; width:52px; height:52px; border-radius:18px; display:flex; align-items:center; justify-content:center; margin-top:-22px; box-shadow:0 6px 14px rgba(15,118,110,.35); font-size:28px; }
+  #auditBadge { background:#64748b !important; }
   .badge { position:absolute; top:0; right:calc(50% - 24px); background:var(--r); color:#fff; border-radius:10px; font-size:11px; padding:0 6px; font-weight:700; }
   button, .btn { font:inherit; border:0; border-radius:14px; padding:14px 16px; background:var(--b); color:#fff; font-weight:600; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; }
   .sec { background:#fff !important; color:var(--ink) !important; border:1px solid var(--line) !important; }
@@ -50,7 +52,7 @@
   h2 { font-size:19px; margin:4px 0 12px; }
   h3 { font-size:16px; margin:0 0 8px; }
   .sect { font-size:12.5px; font-weight:700; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; margin:18px 2px 8px; display:flex; justify-content:space-between; }
-  .hello { background:var(--grad); color:#fff; border-radius:22px; padding:18px; margin-bottom:12px; box-shadow:0 8px 24px rgba(79,70,229,.25); }
+  .hello { background:var(--b); color:#fff; border-radius:20px; padding:18px; margin-bottom:12px; }
   .hello h2 { margin:0 0 2px; font-size:21px; }
   .hello .sub { opacity:.85; font-size:14px; }
   .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
@@ -96,7 +98,7 @@
   .slot img { width:100%; height:100%; object-fit:cover; }
   .slot .x { position:absolute; top:4px; right:4px; background:rgba(0,0,0,.55); color:#fff; border-radius:50%; width:26px; height:26px; font-size:13px; padding:0; }
   .step { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
-  .step .n { width:28px; height:28px; border-radius:50%; background:var(--grad); color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:14px; flex:none; }
+  .step .n { width:28px; height:28px; border-radius:50%; background:var(--b); color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:14px; flex:none; }
   .thumbs { display:flex; gap:4px; margin-top:8px; }
   .thumbs img { width:52px; height:52px; border-radius:10px; object-fit:cover; cursor:pointer; }
   .qty { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -120,11 +122,41 @@
   .aud .miss { display:inline-flex; gap:8px; align-items:center; margin-top:8px; font-size:14px; color:var(--mut); font-weight:500; }
   .aud .miss input { width:20px; height:20px; }
   .aud.gone { opacity:.55; } .aud.gone b { text-decoration:line-through; }
-  .install { display:flex; align-items:center; gap:12px; background:#fff; border:2px solid #c7d2fe; border-radius:18px; padding:12px; margin-bottom:12px; }
+  .install { display:flex; align-items:center; gap:12px; background:#fff; border:2px solid #b9e3dc; border-radius:18px; padding:12px; margin-bottom:12px; }
   .install img { width:48px; height:48px; border-radius:12px; }
   .install button { flex:none; padding:10px 14px; }
   .install .x { background:none !important; color:var(--mut); padding:6px; font-size:18px; }
   .aud .qty input { border-radius:0; }
+  /* find-first home */
+  .ask { margin:4px 0 10px; }
+  .ask h2 { font-size:24px; margin:0 0 12px; letter-spacing:-.01em; }
+  .ask .hi { color:var(--mut); font-size:14px; margin-bottom:2px; }
+  .sbox { display:flex; gap:8px; align-items:stretch; }
+  .sbox .in { flex:1; position:relative; }
+  .sbox input { padding:16px 16px 16px 44px; font-size:17px; border-radius:16px; border:2px solid var(--line); background:#fff; }
+  .sbox input:focus { border-color:var(--b); outline:0; }
+  .sbox .in:before { content:"🔎"; position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:18px; opacity:.6; }
+  .sbox .lens { flex:none; width:58px; border-radius:16px; font-size:24px; padding:0; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 4px; }
+  .chips button { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:20px; padding:7px 12px; font-size:13.5px; font-weight:500; }
+  .quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0 6px; }
+  .quick button { background:#fff; color:var(--ink); border:1px solid var(--line); flex-direction:column; gap:2px; padding:12px 6px; font-size:13px; font-weight:500; border-radius:14px; }
+  .quick b { font-size:20px; }
+  .answer { background:var(--b2); border:1px solid #b9e3dc; border-radius:16px; padding:14px; margin:12px 0; font-size:15.5px; }
+  .answer .lbl { font-size:12px; font-weight:700; color:var(--b); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; }
+  .icard { display:flex; gap:12px; align-items:center; cursor:pointer; }
+  .icard .t { flex:1; min-width:0; }
+  .icard .t b { display:block; }
+  .tag { display:inline-block; background:var(--bg); border-radius:8px; padding:2px 7px; font-size:12px; margin:3px 4px 0 0; color:var(--ink); }
+  .tag.c { background:#fff1f2; }
+  .where { display:inline-flex; align-items:center; gap:4px; background:var(--b); color:#fff; border-radius:10px; padding:4px 9px; font-size:13px; font-weight:600; margin-top:6px; }
+  .where.none { background:#fef3c7; color:#92400e; }
+  .lensbox { display:flex; gap:12px; align-items:center; background:#fff; border:2px solid var(--b); border-radius:16px; padding:10px; margin:10px 0; }
+  .lensbox img { width:72px; height:72px; border-radius:12px; object-fit:cover; }
+  .menu .card { display:flex; align-items:center; gap:12px; cursor:pointer; font-weight:600; }
+  .menu .card .ic { width:40px; height:40px; border-radius:12px; background:var(--b2); display:flex; align-items:center; justify-content:center; font-size:20px; flex:none; }
+  .menu .card .t { flex:1; } .menu .card .muted { font-weight:400; font-size:13px; }
+  .bigbtn { width:100%; padding:16px; font-size:17px; border-radius:16px; }
   .srcbtns { display:flex; flex-direction:column; gap:10px; }
   .srcbtns .big { font-size:17px; padding:16px; }
   .busy { position:fixed; inset:0; background:rgba(255,255,255,.8); display:flex; align-items:center; justify-content:center; z-index:50; font-weight:600; flex-direction:column; gap:12px; }
@@ -149,16 +181,16 @@
 <header>
   <button class="iconbtn hide" id="backBtn" onclick="goBack()" aria-label="Back">‹</button>
   <h1 id="title">Lab Inventory</h1>
-  <button class="iconbtn" id="helpBtn" onclick="showHelp()" aria-label="How it works" style="font-size:18px">❔</button>
+  <button class="iconbtn" id="helpBtn" onclick="scanLabel(showLoc)" aria-label="Scan a drawer label" style="font-size:19px">📷</button>
   <button class="who" id="whoBtn" onclick="askName()"></button>
 </header>
 <main id="main"><div class="busy" style="position:static;background:none;height:50vh"><div class="spin"></div>Loading…</div></main>
 <nav id="nav">
-  <button data-n="home" onclick="goHome()"><span class="i">🏠</span>Home</button>
-  <button data-n="find" onclick="showFind()"><span class="i">🔎</span>Find</button>
-  <button data-n="add" class="add" onclick="addFlow({})"><span class="i">＋</span>Add item</button>
-  <button data-n="inbox" onclick="showInbox()"><span class="i">📍</span>To place<span class="badge hide" id="inboxBadge"></span></button>
-  <button data-n="audit" onclick="showAudit()"><span class="i">🔎</span>Audit<span class="badge hide" id="auditBadge"></span></button>
+  <button data-n="home" onclick="goHome()"><span class="i">🔎</span>Find</button>
+  <button data-n="places" onclick="showPlaces()"><span class="i">🗄</span>Places</button>
+  <button data-n="add" class="add" onclick="addFlow({})"><span class="i">＋</span>Add</button>
+  <button data-n="audit" onclick="showAudit()"><span class="i">✅</span>Audit<span class="badge hide" id="auditBadge"></span></button>
+  <button data-n="more" onclick="showMore()"><span class="i">☰</span>More<span class="badge hide" id="inboxBadge"></span></button>
 </nav>
 <input type="file" id="fileQR" accept="image/*" capture="environment" class="hide">
 <input type="file" id="filePhoto" accept="image/*" capture="environment" class="hide">
@@ -499,30 +531,135 @@ function scanBarcode(then, title) {
 }
 
 /* ================= home ================= */
-var PALETTE = [['#4f46e5', '#eef2ff'], ['#059669', '#ecfdf5'], ['#d97706', '#fff7e6'], ['#db2777', '#fdf2f8'], ['#0891b2', '#ecfeff'], ['#7c3aed', '#f5f3ff'], ['#65a30d', '#f7fee7']];
+var PALETTE = [['#0f766e', '#e6f4f1'], ['#475569', '#eef2f6'], ['#b45309', '#fdf3e4'], ['#be123c', '#fdecef'], ['#1d4ed8', '#e8eefc'], ['#6d28d9', '#f1ecfb'], ['#4d7c0f', '#eef6e3']];
 function areaColor(area) {
   var areas = [];
   D.locations.forEach(function (l) { if (areas.indexOf(l.area) < 0) areas.push(l.area); });
   return PALETTE[Math.max(0, areas.indexOf(area)) % PALETTE.length];
 }
 function greet() { var h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
+var EXAMPLES = ['pink syringes', 'nitrile gloves M', '200 µl tips', 'petri dish', 'ethanol'];
 function goHome() {
   CUR = null; screen('home', 'Lab Inventory', false, goHome);
+  var nIn = inboxItems().length;
+  var h = '<div class="ask"><div class="hi">' + greet() + (WHO ? ', ' + esc(WHO.split(' ')[0]) : '') + '</div><h2>What are you looking for?</h2>' +
+    '<form class="sbox" id="askForm"><div class="in"><input id="q" type="search" placeholder="e.g. pink syringes, gloves M…" enterkeyhint="search" autocomplete="off"></div>' +
+    '<button type="button" class="lens" onclick="lensFind()" aria-label="Find with the camera">📷</button></form>' +
+    '<div class="chips" id="chips">' + EXAMPLES.map(function (e) { return '<button type="button" data-q="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') +
+    '<button type="button" onclick="findByBarcode()">▮▮▮ Barcode</button></div></div>' +
+    '<div id="results"></div>' +
+    '<div id="homeQuick"><div class="quick">' +
+    '<button onclick="showInbox()"><b>' + nIn + '</b>to place</button>' +
+    '<button onclick="showCold()"><b id="coldWaitN">·</b>cold waiting</button>' +
+    '<button onclick="showAudit()"><b id="auditLeftN">·</b>to audit</button></div>' +
+    '<div class="sect"><span>Recently changed</span></div><div id="recent"></div></div>';
+  $('main').innerHTML = h;
+  var recent = D.items.filter(function (i) { return i.locId; }).slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); }).slice(0, 5);
+  $('recent').innerHTML = recent.map(function (i) { return findCard(i); }).join('') || '<p class="muted">Nothing yet.</p>';
+  var t = null;
+  $('q').oninput = function () { clearTimeout(t); t = setTimeout(function () { quickResults($('q').value); }, 250); };
+  $('askForm').onsubmit = function (e) { e.preventDefault(); askAI($('q').value); $('q').blur(); };
+  Array.prototype.forEach.call(document.querySelectorAll('#chips button[data-q]'), function (b) { b.onclick = function () { $('q').value = b.dataset.q; askAI(b.dataset.q); }; });
+  injectInstall();
+  if (!AUD) loadAudit().then(homeCounts).catch(function () {}); else homeCounts();
+  call('api_coldLog').then(function (rows) { if ($('coldWaitN')) $('coldWaitN').textContent = rows.filter(function (r) { return !/✅/.test(r.status); }).length; }).catch(function () {});
+}
+function homeCounts() { if ($('auditLeftN') && AUD) $('auditLeftN').textContent = D.locations.filter(function (l) { return !checkedThisWeek(l.id); }).length; }
+function showFind() { goHome(); setTimeout(function () { if ($('q')) $('q').focus(); }, 50); }
+/* colour <-> needle gauge, so "pink" also finds 18G */
+var GAUGE = { pink: '18g', yellow: '20g', green: '21g', black: '22g', blue: '23g', purple: '24g', orange: '25g', brown: '26g', grey: '27g', gray: '27g', white: '16g', cream: '19g', red: '29g' };
+function qWords(q) {
+  var w = String(q || '').toLowerCase().replace(/µ/g, 'u').split(/[^a-z0-9.%]+/).filter(function (x) { return x.length > 1; });
+  var out = [];
+  w.forEach(function (x) {
+    var forms = [x.replace(/(es|s)$/, '')];
+    if (GAUGE[x]) forms.push(GAUGE[x]);
+    Object.keys(GAUGE).forEach(function (c) { if (GAUGE[c] === x) forms.push(c); });
+    out.push(forms);
+  });
+  return out;
+}
+function localMatch(q) {
+  var groups = qWords(q); if (!groups.length) return [];
+  return D.items.map(function (i) {
+    var txt = (i.item + ' ' + i.description + ' ' + (i.tags || '') + ' ' + ((loc(i.locId) || {}).name || '')).toLowerCase().replace(/µ/g, 'u');
+    var s = 0; groups.forEach(function (forms) { if (forms.some(function (f) { return txt.indexOf(f) >= 0; })) s++; });
+    return { i: i, s: s };
+  }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 30).map(function (x) { return x.i; });
+}
+function quickResults(q) {
+  q = String(q || '').trim();
+  $('homeQuick').style.display = q ? 'none' : '';
+  if (q.length < 2) { $('results').innerHTML = ''; return; }
+  var hits = localMatch(q);
+  var locs = D.locations.filter(function (l) { return l.name.toLowerCase().indexOf(q.toLowerCase()) >= 0; }).slice(0, 5);
+  $('results').innerHTML = (D.aiEnabled ? '<button class="ghost full" onclick="askAI($(\'q\').value)">✨ Ask the AI: “' + esc(q) + '”</button>' : '') +
+    (locs.length ? '<div class="sect"><span>Drawers & shelves</span></div>' + locs.map(locCard).join('') : '') +
+    (hits.length ? '<div class="sect"><span>Items</span></div>' + hits.map(function (i) { return findCard(i); }).join('') : (locs.length ? '' : '<p class="muted">No exact match yet. Press search' + (D.aiEnabled ? ' to ask the AI' : '') + '.</p>'));
+}
+function tagChips(t) {
+  if (!t) return '';
+  return String(t).split(/;\s*/).filter(function (x) { return x && !/^keywords:/i.test(x); }).slice(0, 4).map(function (x) {
+    return '<span class="tag">' + esc(x.replace(/^(category|color|size|gauge|material|brand):\s*/i, '')) + '</span>';
+  }).join('');
+}
+function findCard(i, why) {
+  var l = loc(i.locId);
+  return '<div class="card icard" onclick="' + (l ? 'showLoc(\'' + esc(l.id) + '\')' : 'showInbox()') + '">' + thumbHtml(i.photos[0] || (l && l.photo), '📦') +
+    '<div class="t"><b>' + esc(i.item) + '</b>' + (why ? '<div class="muted small">' + esc(why) + '</div>' : '') + '<div>' + tagChips(i.tags) + '</div>' +
+    '<span class="where' + (l ? '' : ' none') + '">📍 ' + esc(l ? l.name.split(' · ')[0] + (l.area ? ' · ' + l.area.replace(/^Lab\s+/i, '') : '') : 'Needs a spot') + '</span></div>' +
+    '<span class="pill">' + (i.qty !== '' ? esc(i.qty) : '›') + '</span></div>';
+}
+function showAnswer(r, q) {
+  $('homeQuick').style.display = 'none';
+  var h = '';
+  if (r.lens) h += '<div class="lensbox">' + (r.photo ? '<img src="' + r.photo + '">' : '') + '<div><div class="muted small">The lens sees</div><b>' + esc(r.lens.name || 'Unknown item') + '</b><div>' + tagChips(r.lens.tags) + '</div>' +
+    (r.lens.count ? '<div class="small">' + (r.lens.count_how === 'counted' ? 'Counted ' : 'About ') + esc(r.lens.count) + ' ' + esc(r.lens.count_unit || '') + ' in the photo</div>' : '') + '</div></div>';
+  if (r.answer) h += '<div class="answer"><div class="lbl">' + (r.mode === 'ai' ? '✨ Answer' : 'Result') + '</div>' + esc(r.answer) + '</div>';
+  var items = r.matches.map(function (m) { return { i: item(m.id), why: m.why }; }).filter(function (x) { return x.i; });
+  if (items.length) h += '<div class="sect"><span>Where to find it</span></div>' + items.map(function (x) { return findCard(x.i, x.why); }).join('');
+  if (r.cold && r.cold.length) h += '<div class="sect"><span>❄️ Cold storage</span></div>' + r.cold.map(coldCard).join('');
+  if (!items.length && !(r.cold && r.cold.length)) h += '<div class="hint">Not found in the inventory. If you have it, add it with ＋ so the lab can find it next time.</div><button class="full" onclick="addFlow({})">＋ Add it</button>';
+  if (r.note) h += '<p class="muted small">AI was unavailable (' + esc(r.note) + '), so this is a basic search.</p>';
+  $('results').innerHTML = h;
+}
+function askAI(q) {
+  q = String(q || '').trim(); if (q.length < 2) return;
+  if (!$('results')) goHome();
+  $('results').innerHTML = '<div class="answer"><div class="lbl">' + (D.aiEnabled ? '✨ Thinking…' : 'Searching…') + '</div>Looking for “' + esc(q) + '”</div>';
+  $('homeQuick').style.display = 'none';
+  call('api_ask', { q: q }).then(function (r) { if ($('results')) showAnswer(r, q); }).catch(fail);
+}
+function lensFind() {
+  if (!D.aiEnabled) return toast('Turn on AI first (setup step 5) to identify items with the camera');
+  pickImage().then(function (f) { return toJpeg(f, 1400, 0.85); }).then(function (u) {
+    if (!$('results')) goHome();
+    $('results').innerHTML = '<div class="answer"><div class="lbl">✨ Looking at your photo…</div>Identifying the item and checking the inventory.</div>';
+    $('homeQuick').style.display = 'none';
+    return call('api_ask', { images: [{ data: b64(u), mime: 'image/jpeg' }] }).then(function (r) { r.photo = u; if ($('results')) { if (r.lens && r.lens.name) $('q').value = r.lens.name; showAnswer(r); } });
+  }).catch(fail);
+}
+function showMore() {
+  CUR = null; screen('more', 'More', false, showMore);
+  var nIn = inboxItems().length;
+  var row = function (ic, t, sub, fn) { return '<div class="card" onclick="' + fn + '"><span class="ic">' + ic + '</span><div class="t">' + t + '<div class="muted">' + sub + '</div></div><span class="muted">›</span></div>'; };
+  $('main').innerHTML = '<div class="menu">' +
+    row('📍', 'To place' + (nIn ? ' <span class="pill" style="background:#fee2e2;color:#991b1b">' + nIn + '</span>' : ''), 'New purchases that need a drawer or shelf', 'showInbox()') +
+    row('❄️', 'Cold items', '4°C, −20°C, −80°C and their Data Matrix positions', 'showCold()') +
+    row('🖨', 'Print QR labels', '2×2 in labels for drawers and shelves', "window.open(APP_URL + 'labels.html', '_blank')") +
+    row('📲', 'Install on my phone', 'Open it from the home screen like an app', "try{localStorage.removeItem('labInstallHide')}catch(e){};goHome()") +
+    row('👤', 'My name' + (WHO ? ': ' + esc(WHO) : ''), 'Shown in the activity log', 'askName()') +
+    row('❔', 'How it works', 'Who enters what, and where it goes', 'showHelp()') +
+    '</div>';
+}
+function showPlaces() {
+  CUR = null; screen('places', 'Drawers & shelves', false, showPlaces);
   var nIn = inboxItems().length;
   var tab = localStorage.getItem('labTab') || 'Drawer';
   var nD = D.locations.filter(function (l) { return l.type === 'Drawer'; }).length, nS = D.locations.length - nD;
   var nItems = D.items.length - nIn;
-  var h = '<div class="hello"><h2>' + greet() + (WHO ? ', ' + esc(WHO.split(' ')[0]) : '') + ' 👋</h2><div class="sub">What would you like to do?</div>' +
-    '<div class="stats"><div class="stat" onclick="showFind()"><b>' + nItems + '</b><span>items</span></div>' +
-    '<div class="stat" onclick="showInbox()"><b>' + nIn + '</b><span>to place</span></div>' +
-    '<div class="stat" onclick="showCold()"><b id="coldWaitN">·</b><span>cold waiting</span></div></div></div>' +
-    '<div class="hero">' +
-    '<button class="tile t-blue" onclick="scanLabel(showLoc)"><span class="i">📷</span>Scan a label<small>See what\'s inside a drawer</small></button>' +
-    '<button class="tile t-green" onclick="addFlow({})"><span class="i">＋</span>Add new item<small>Photo › details › spot</small></button>' +
-    '<button class="tile t-amber" onclick="showFind()"><span class="i">🔎</span>Find an item<small>Name, brand or catalog #</small></button>' +
-    '<button class="tile t-cyan" onclick="showCold()"><span class="i">❄️</span>Cold items<small>4°C · −20°C · −80°C</small></button></div>';
-  if (nIn) h += '<div class="card loc" style="--acc:#f59e0b;--acc2:#ffe8bf;background:var(--y2)" onclick="showInbox()"><div class="thumb">📍</div><div class="t"><b>' + nIn + ' purchase' + (nIn === 1 ? '' : 's') + ' to place</b><div class="muted">From the PI purchase sheet. Tap to give each a spot.</div></div><span class="pill">›</span></div>';
-  h += '<div class="tabs" style="margin-top:14px"><button class="' + (tab === 'Drawer' ? 'on' : '') + '" onclick="setTab(\'Drawer\')">🗄 Drawers · ' + nD + '</button><button class="' + (tab === 'Shelf' ? 'on' : '') + '" onclick="setTab(\'Shelf\')">📚 Shelves · ' + nS + '</button></div>';
+  var h = '<div class="row" style="margin-bottom:6px"><button class="bigbtn" onclick="scanLabel(showLoc)">📷 Scan a drawer or shelf label</button></div>';
+  h += '<div class="tabs" style="margin-top:10px"><button class="' + (tab === 'Drawer' ? 'on' : '') + '" onclick="setTab(\'Drawer\')">🗄 Drawers · ' + nD + '</button><button class="' + (tab === 'Shelf' ? 'on' : '') + '" onclick="setTab(\'Shelf\')">📚 Shelves · ' + nS + '</button></div>';
   var groups = {}, order = [];
   D.locations.filter(function (l) { return (l.type === 'Drawer') === (tab === 'Drawer'); }).forEach(function (l) {
     var a = l.area || 'Other'; if (!groups[a]) { groups[a] = []; order.push(a); } groups[a].push(l);
@@ -535,11 +672,8 @@ function goHome() {
   });
   h += '<div class="row" style="margin-top:16px"><button class="sec" onclick="newLocation()">＋ New drawer / shelf</button><a class="btn sec" href="' + esc(APP_URL) + 'labels.html" target="_blank">🖨 Print labels</a></div>';
   $('main').innerHTML = h;
-  injectInstall();
-  if (!AUD) loadAudit().catch(function () {});
-  call('api_coldLog').then(function (rows) { if ($('coldWaitN')) $('coldWaitN').textContent = rows.filter(function (r) { return !/✅/.test(r.status); }).length; }).catch(function () {});
 }
-function setTab(t) { localStorage.setItem('labTab', t); goHome(); }
+function setTab(t) { localStorage.setItem('labTab', t); showPlaces(); }
 function locCard(l) {
   var its = itemsIn(l.id), c = areaColor(l.area);
   return '<div class="card loc" style="--acc:' + c[0] + ';--acc2:' + c[1] + '" onclick="showLoc(\'' + esc(l.id) + '\')">' + thumbHtml(l.photo, l.type === 'Shelf' ? '📚' : '🗄') +
@@ -549,9 +683,9 @@ function locCard(l) {
 
 /* ================= cold items ================= */
 function showCold() {
-  CUR = null; screen('home', 'Cold items', true, showCold);
+  CUR = null; screen('more', 'Cold items', true, showCold);
   $('main').innerHTML = '<div class="muted" style="margin-bottom:10px">Items for 4°C, −20°C and −80°C. They are logged in the <b>Cold Items</b> tab, sent to the Data Matrix, and the box position it gives fills in here by itself.</div>' +
-    '<button class="tile t-cyan full" style="min-height:0;flex-direction:row !important;align-items:center !important" onclick="addFlow({cold:true})"><span class="i" style="margin:0">＋</span>Add a cold item</button>' +
+    '<button class="bigbtn" onclick="addFlow({cold:true})">＋ Add a cold item</button>' +
     '<div id="coldList" style="margin-top:12px"><div class="muted">Loading…</div></div>';
   call('api_coldLog').then(function (rows) {
     if (!$('coldList')) return;
@@ -567,38 +701,14 @@ function showCold() {
 }
 
 /* ================= find ================= */
-function showFind() {
-  CUR = null; screen('find', 'Find an item', false, showFind);
-  $('main').innerHTML = '<input id="q" placeholder="🔎 Item, brand, catalog #, drawer…" enterkeyhint="search">' +
-    '<div class="row" style="margin-top:10px"><button class="sec" onclick="scanLabel(showLoc)">📷 Scan a drawer label</button><button class="sec" onclick="findByBarcode()">▮▮▮ Scan a product barcode</button></div><div id="results" style="margin-top:6px"></div>';
-  var t = null;
-  $('q').oninput = function () { clearTimeout(t); t = setTimeout(doSearch, 350); };
-  $('q').focus();
-}
-function doSearch() {
-  var q = $('q').value.trim(); if (q.length < 2) { $('results').innerHTML = ''; return; }
-  var ql = q.toLowerCase();
-  var local = D.items.filter(function (i) { return (i.item + ' ' + i.description).toLowerCase().indexOf(ql) >= 0; }).slice(0, 30);
-  var locs = D.locations.filter(function (l) { return l.name.toLowerCase().indexOf(ql) >= 0; }).slice(0, 10);
-  var h = '';
-  if (locs.length) h += '<div class="sect"><span>Drawers & shelves</span></div>' + locs.map(locCard).join('');
-  if (local.length) h += '<div class="sect"><span>Items</span></div>' + local.map(function (i) {
-    var l = loc(i.locId);
-    return '<div class="card loc" onclick="' + (l ? 'showLoc(\'' + esc(l.id) + '\')' : 'showInbox()') + '">' + thumbHtml(i.photos[0] || (l && l.photo), '📦') +
-      '<div class="t"><b>' + esc(i.item) + '</b><div class="muted">📍 ' + esc(l ? l.name : 'Needs a spot') + '</div></div><span class="pill">' + (i.qty !== '' ? esc(i.qty) : '›') + '</span></div>';
-  }).join('');
-  $('results').innerHTML = h + '<div id="coldRes" class="muted" style="margin-top:12px">Checking cold storage…</div>';
-  call('api_search', q).then(function (r) {
-    if (!$('coldRes')) return;
-    $('coldRes').outerHTML = r.cold.length ? '<div class="sect"><span>❄️ Cold storage (4°C / −20°C / −80°C)</span></div>' + r.cold.map(coldCard).join('') : (h ? '' : '<p class="muted">Nothing found.</p>');
-  }).catch(function () { if ($('coldRes')) $('coldRes').remove(); });
-}
+function doSearch() { askAI($('q') ? $('q').value : ''); }
 function findByBarcode() {
   scanBarcode(function (b) {
     busy(true, 'Looking it up…');
     call('api_lookupBarcode', { key: b.key, cat: b.cat }).then(function (r) {
       busy(false);
-      if (!$('results')) showFind();
+      if (!$('results')) goHome();
+      $('homeQuick').style.display = 'none';
       var k = r.known, h = '';
       if (r.where.length) {
         h = '<div class="sect"><span>' + esc(k ? k.name : 'This product') + ' is in</span></div>' + r.where.map(function (w) {
@@ -607,7 +717,7 @@ function findByBarcode() {
         }).join('');
         $('results').innerHTML = h;
       } else if (k) {
-        $('q').value = k.name; doSearch();
+        $('q').value = k.name; askAI(k.name);
       } else {
         $('results').innerHTML = '<div class="hint">We haven\'t seen this barcode yet' + (b.cat ? ' (catalog # ' + esc(b.cat) + ')' : '') + '. Add the item once with the barcode and it will be found next time.</div><button class="green full" style="margin-top:10px" onclick="addFlow({})">＋ Add it now</button>';
       }
@@ -623,7 +733,7 @@ function coldCard(c) {
 /* ================= a drawer or shelf ================= */
 function showLoc(id) {
   var l = loc(id); if (!l) { toast('Unknown label'); return goHome(); }
-  CUR = id; screen('home', l.name, true, function () { showLoc(id); });
+  CUR = id; screen('places', l.name, true, function () { showLoc(id); });
   var its = itemsIn(id);
   var h = '<div class="muted" style="margin:-4px 0 10px">' + esc(l.area) + ' · ' + its.length + ' item' + (its.length === 1 ? '' : 's') + '</div>';
   h += '<div class="gallery">' + l.photos.map(function (p, k) {
@@ -653,10 +763,28 @@ function itemMenu(id) {
   var i = item(id);
   openSheet('<h3>' + esc(i.item) + '</h3>' +
     '<button class="sec full" id="mEdit" style="justify-content:flex-start">✎ Edit name or details</button><div style="height:8px"></div>' +
+    (D.aiEnabled ? '<button class="sec full" id="mTeach" style="justify-content:flex-start">📷 Let the AI look at it (colour, size, count)</button><div style="height:8px"></div>' : '') +
     (i.photos.length < 3 ? '<button class="sec full" id="mPhoto" style="justify-content:flex-start">📸 Add a photo (' + i.photos.length + ' of 3)</button><div style="height:8px"></div>' : '') +
     (i.photos.length ? '<button class="sec full" id="mDelPh" style="justify-content:flex-start">🗑 Remove the last photo</button><div style="height:8px"></div>' : '') +
     '<button class="sec full danger" id="mRemove" style="justify-content:flex-start">➖ Remove: used up or thrown away</button>');
   $('mEdit').onclick = function () { closeSheet(); editItem(id); };
+  if ($('mTeach')) $('mTeach').onclick = function () {
+    closeSheet();
+    pickImage().then(function (f) { return toJpeg(f, 1400, 0.85); }).then(function (u) {
+      busy(true, 'Looking at it…');
+      return call('api_lens', { images: [{ data: b64(u), mime: 'image/jpeg' }] });
+    }).then(function (r) {
+      return call('api_setTags', { itemId: id, tags: r.tags }).then(function (d) {
+        setData(d); busy(false);
+        var n = r.count ? ' It counted ' + (r.count_how === 'counted' ? '' : 'about ') + r.count + '.' : '';
+        toast('✨ Saved: ' + (r.name || 'details') + '.' + n);
+        if (r.count && String(r.count) !== String(i.qty)) {
+          openSheet('<h3>Update the count?</h3><p>The camera counted ' + (r.count_how === 'counted' ? '' : 'about ') + '<b>' + esc(r.count) + '</b>. The inventory says <b>' + esc(i.qty === '' ? 'nothing' : i.qty) + '</b>.</p><button class="full" id="cYes">Set to ' + esc(r.count) + '</button><div style="height:8px"></div><button class="sec full" onclick="closeSheet()">Keep ' + esc(i.qty === '' ? 'blank' : i.qty) + '</button>');
+          $('cYes').onclick = function () { closeSheet(); setQty(id, r.count); };
+        } else refresh();
+      });
+    }).catch(fail);
+  };
   if ($('mPhoto')) $('mPhoto').onclick = function () {
     closeSheet();
     needName(function () {
@@ -720,7 +848,7 @@ function delLocPhoto(id, fileId) {
 
 /* ================= to place (inbox) ================= */
 function showInbox() {
-  CUR = null; screen('inbox', 'To place', false, showInbox);
+  CUR = null; screen('more', 'To place', true, showInbox);
   var its = inboxItems();
   var h = '<p class="muted" style="margin-top:0">New purchases from the PI purchase sheet that don\'t have a clear drawer or shelf yet. Give each one a spot. It is added there, and the purchase sheet shows its new status.</p>';
   if (!its.length) h += '<div class="ok">✅ Everything has a spot. Nothing to place.</div>';
@@ -821,19 +949,21 @@ function newLocation(then) {
 /* ================= add a new item: 1 photos · 2 details · 3 where ================= */
 var ADD = null;
 function addFlow(opts) {
-  ADD = { photos: [], storage: 'Room', chosen: opts.locId || '', ai: null, barcode: null };
+  ADD = { photos: [], storage: 'Room', chosen: opts.locId || '', ai: null, barcode: null, tags: '' };
   var presetCold = !!opts.cold;
   var fromLoc = CUR && opts.locId;
   CUR = null;
   screen('add', 'Add new item', !!fromLoc, function () { addFlow(opts); });
   var l = loc(ADD.chosen);
   var h = (l ? '<div class="ok" style="margin-top:0">Adding to <b>' + esc(l.name) + '</b></div>' : '') +
-    '<div class="card"><div class="step"><span class="n">1</span><h3 style="margin:0">Photos of the item <span class="muted small" style="font-weight:400">(up to 3)</span></h3></div>' +
-    '<p class="muted small" style="margin:0 0 10px">Take the front label, the back label and the catalog/lot area. Hold the phone close so the text is sharp.</p>' +
-    '<button class="full" id="bcBtn" style="margin-bottom:10px" onclick="addScanBarcode()">▮▮▮ Scan the barcode on the box</button><div id="bcInfo"></div>' +
-    '<div class="slots" id="slots"></div>' +
-    (D.aiEnabled ? '<button class="ghost full" id="readBtn" style="margin-top:10px" onclick="readPhotos()" disabled>✨ Fill in the details from the photos</button>'
-                 : '<div class="hint">Photo reading is off, so type the details below. Setup step 5 explains how to turn it on for free.</div>') +
+    '<div class="card"><div class="step"><span class="n">1</span><h3 style="margin:0">What is it?</h3></div>' +
+    (D.aiEnabled ? '<button class="bigbtn" onclick="lensAdd()">📷 Point the camera at it</button>' +
+      '<p class="muted small" style="margin:8px 0 0">The AI names it (even with no label), reads any label, counts how many, and fills in the details.</p>'
+      : '<div class="hint" style="margin-top:0">AI is off, so type the details below. Setup step 5 explains how to turn it on for free.</div>') +
+    '<div id="lensInfo"></div><div id="bcInfo"></div>' +
+    '<div class="sect"><span>Photos (up to 3)</span></div><div class="slots" id="slots"></div>' +
+    '<div class="row" style="margin-top:10px">' + (D.aiEnabled ? '<button class="sec sm" id="readBtn" onclick="readPhotos()" disabled>✨ Read the label</button>' : '') +
+    '<button class="sec sm" id="bcBtn" onclick="addScanBarcode()">▮▮▮ Barcode</button></div>' +
     '</div>' +
     '<div class="card"><div class="step"><span class="n">2</span><h3 style="margin:0">Details</h3></div>' +
     '<label>Item name *</label><input id="fName" placeholder="e.g. 200 µl filter tips" oninput="debSuggest()">' +
@@ -890,6 +1020,27 @@ function addPhoto() {
   pickImage().then(function (f) { return toJpeg(f, 1800, 0.88); }).then(function (u) {
     ADD.photos.push(u); renderSlots();
     if (D.aiEnabled && ADD.photos.length === 1 && !$('fName').value) toast('Add more photos, or tap ✨ to fill in the details');
+  }).catch(fail);
+}
+function lensAdd() {
+  if (ADD.photos.length >= 3) ADD.photos = ADD.photos.slice(0, 2);
+  pickImage().then(function (f) { return toJpeg(f, 1600, 0.88); }).then(function (u) {
+    ADD.photos.unshift(u); ADD.photos = ADD.photos.slice(0, 3); renderSlots();
+    busy(true, 'Identifying and counting…');
+    return call('api_lens', { images: ADD.photos.map(function (p) { return { data: b64(p), mime: 'image/jpeg' }; }) });
+  }).then(function (r) {
+    if (!r) return;
+    busy(false); ADD.ai = r; ADD.tags = r.tags || '';
+    var set = function (id, v) { if ($(id) && v && !$(id).value.trim()) $(id).value = v; };
+    set('fName', r.name); set('fCompany', r.company || r.brand); set('fCat', r.cat_no); set('fLot', r.lot_no); set('fAmount', r.amount || r.size); set('fDesc', r.description);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(r.expiry || '')) set('fExp', r.expiry);
+    if (r.count) set('fQty', String(r.count));
+    if (r.storage && r.storage !== 'Room temp' && ADD.storage === 'Room') setStorage(r.storage);
+    $('lensInfo').innerHTML = '<div class="lensbox"><img src="' + ADD.photos[0] + '"><div style="min-width:0"><div class="muted small">The lens sees' + (r.confidence ? ' (' + esc(r.confidence) + ' confidence)' : '') + '</div><b>' + esc(r.name || 'Unknown item') + '</b><div>' + tagChips(r.tags) + '</div>' +
+      (r.count ? '<div class="small" style="margin-top:4px">' + (r.count_how === 'counted' ? '🔢 Counted <b>' : '🔢 About <b>') + esc(r.count) + '</b> ' + esc(r.count_unit || '') + (r.count_how === 'counted' ? '' : '. Please check the quantity.') + '</div>' : '') + '</div></div>';
+    if (ADD.storage === 'Room' && !ADD.chosen && r.suggest && r.suggest.dry && r.suggest.dry.length) { var top = r.suggest.dry.find(function (x) { return loc(x.locId); }); if (top) { ADD.chosen = top.locId; renderDest(); } }
+    debSuggest();
+    toast('✨ Filled in. Check it, then save.');
   }).catch(fail);
 }
 function readPhotos() {
@@ -975,7 +1126,7 @@ function saveAdd() {
         $('fExp').value && 'Exp ' + $('fExp').value].filter(Boolean).join(' · ');
       busy(true, photos.length ? 'Saving item and photos…' : 'Saving…');
       call('api_addItem', { locId: ADD.chosen, item: name, description: desc, qty: /^\d+$/.test(qtyTxt) ? Number(qtyTxt) : '', photos: photos, who: WHO,
-        company: $('fCompany').value.trim(), cat_no: $('fCat').value.trim(), amount: $('fAmount').value.trim(), barcode: bcPayload() })
+        company: $('fCompany').value.trim(), cat_no: $('fCat').value.trim(), amount: $('fAmount').value.trim(), barcode: bcPayload(), tags: ADD.tags || '' })
         .then(function (d) { setData(d); busy(false); var to = ADD.chosen; toast('✅ Saved to ' + loc(to).name); STACK = [{ key: 'Lab Inventory', render: goHome }]; showLoc(to); }).catch(fail);
     } else {
       busy(true, 'Sending to ' + ADD.storage + ' storage…');
@@ -1129,7 +1280,7 @@ function showHelp() {
     '<h2>Three places to enter things. Everything ends up in one inventory.</h2>' +
     '<div class="flow">' +
     '<div class="card"><span class="i">🧾</span><div><b>1 · PI purchase sheet</b><div class="muted">The PI or lab manager types each purchase there, with its Location (N2, 51…). Every 15 minutes it is added to that drawer or shelf automatically. If the location isn\'t clear, it waits under <b>📍 To place</b>.</div></div></div>' +
-    '<div class="card"><span class="i">📱</span><div><b>2 · This app (technicians)</b><div class="muted">Scan a drawer label to see what\'s inside. Add, count, move or remove items. For new items, take up to 3 photos, tap ✨ to fill in the details, then pick a spot.</div></div></div>' +
+    '<div class="card"><span class="i">📱</span><div><b>2 · This app (technicians)</b><div class="muted"><b>Find:</b> type what you need in plain words (“pink syringes”) or tap 📷 and show it to the camera; the app says what it is (gauge, size) and which drawer. <b>Add:</b> point the camera at the item; the AI names it, reads any label, counts it and suggests a spot.</div></div></div>' +
     '<div class="card"><span class="i">🧪</span><div><b>3 · VialTrack (vials, unchanged)</b><div class="muted">Keep scanning vials and cryoboxes in VialTrack as now. Their box locations show here under 🔎 Find.</div></div></div>' +
     '<div class="arrow">▼ all of it lands in ▼</div>' +
     '<div class="card" style="border-color:#c7d2fe;background:var(--b2)"><span class="i">📒</span><div><b>LAB_INVENTORY sheet: the one inventory</b><div class="muted"><b>🏠 Room temperature:</b> stays in the drawers and shelves. You can also add, move (LocationID dropdown) or delete items straight in the <b>Items</b> tab, and the Drawers and Shelves tabs and the Dashboard update by themselves.</div></div></div>' +
