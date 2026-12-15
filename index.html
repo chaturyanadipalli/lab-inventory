@@ -326,7 +326,7 @@ function liveCamera() {
     stopScan();
     var el = document.createElement('div'); el.className = 'scanner';
     el.innerHTML = '<video playsinline muted autoplay></video>' +
-      '<div class="scantop"><button class="iconbtn" id="camX" aria-label="Close">✕</button><span>Take a photo</span></div>' +
+      '<div class="scantop"><button class="iconbtn" id="camX" aria-label="Close">✕</button><span>Fill the frame with the item, hold still</span></div>' +
       '<div class="scanbot"><button class="shutter" id="camShot" aria-label="Take photo"></button><button class="sec" id="camGal">🖼 Choose from gallery instead</button></div>';
     document.body.appendChild(el);
     SCAN = { on: true, el: el };
@@ -335,9 +335,20 @@ function liveCamera() {
     $('camGal').onclick = function () { stopScan(); var inp = $('fileGallery'); inp.value = ''; inp.onchange = function () { if (inp.files && inp.files[0]) ok(inp.files[0]); }; inp.click(); };
     $('camShot').onclick = function () {
       if (!v.videoWidth) return;
-      var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-      c.toBlob(function (blob) { stopScan(); ok(new File([blob], 'photo.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+      function fromVideo() {
+        var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob(function (blob) { stopScan(); ok(new File([blob], 'photo.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+      }
+      // A real photo (full resolution, autofocus) where the phone supports it; otherwise a frame of the video.
+      var track = me.stream && me.stream.getVideoTracks && me.stream.getVideoTracks()[0];
+      if (window.ImageCapture && track) {
+        $('camShot').disabled = true;
+        try {
+          new ImageCapture(track).takePhoto().then(function (blob) { stopScan(); ok(new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' })); })
+            .catch(function () { $('camShot').disabled = false; fromVideo(); });
+        } catch (e) { fromVideo(); }
+      } else fromVideo();
     };
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
       .then(function (stream) {
