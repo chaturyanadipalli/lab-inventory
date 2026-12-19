@@ -176,6 +176,7 @@
   .arrow { text-align:center; color:var(--mut); font-size:13px; font-weight:600; }
   a { color:var(--b); }
 </style>
+<link rel="stylesheet" href="v3.css">
 </head>
 <body>
 <header>
@@ -657,7 +658,7 @@ function showMore() {
   $('main').innerHTML = '<div class="menu">' +
     row('📍', 'To place' + (nIn ? ' <span class="pill" style="background:#fee2e2;color:#991b1b">' + nIn + '</span>' : ''), 'New purchases that need a drawer or shelf', 'showInbox()') +
     row('❄️', 'Cold items', '4°C, −20°C, −80°C and their Data Matrix positions', 'showCold()') +
-    row('🖨', 'Print QR labels', '2×2 in labels for drawers and shelves', "window.open(APP_URL + 'labels.html', '_blank')") +
+    row('🖨', 'Print QR labels', '1.5×1.5 in labels with permanent codes', "window.open(APP_URL + 'labels.html', '_blank')") +
     row('📲', 'Install on my phone', 'Open it from the home screen like an app', "try{localStorage.removeItem('labInstallHide')}catch(e){};goHome()") +
     row('👤', 'My name' + (WHO ? ': ' + esc(WHO) : ''), 'Shown in the activity log', 'askName()') +
     row('❔', 'How it works', 'Who enters what, and where it goes', 'showHelp()') +
@@ -1318,5 +1319,6 @@ call('api_bootstrap').then(function (d) {
   if (!WHO) askName();
 }).catch(fail);
 </script>
+<script src="v3.js"></script>
 </body>
 </html>
