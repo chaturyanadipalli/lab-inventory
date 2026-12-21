@@ -116,10 +116,13 @@ function itemMenu(id) {
 }
 function editItem(id) {
   const i = item(id);
-  sheet('<h3>Edit item</h3><label for="en">Name</label><input id="en" value="' + esc(i.item) + '"><label for="ed">Details</label><input id="ed" value="' + esc(i.description) + '"><div class="gap"></div><button class="full" id="eOk">Save</button>');
+  sheet('<h3>Edit item</h3><label for="en">Name</label><input id="en" value="' + esc(i.item) + '"><label for="ed">Details</label><input id="ed" value="' + esc(i.description) + '">' +
+    '<label for="el">Warn me when there are this many or fewer</label><input id="el" type="number" inputmode="numeric" min="0" placeholder="2" value="' + esc(i.low == null ? '' : i.low) + '"><div class="gap"></div><button class="full" id="eOk">Save</button>');
   $('eOk').onclick = () => needName(() => {
     const name = $('en').value.trim(); if (!name) return;
-    closeSheet(); change('api_updateItem', { itemId: id, item: name, description: $('ed').value.trim(), who: WHO }); toast('Saved');
+    const low = $('el').value.trim(), args = { itemId: id, item: name, description: $('ed').value.trim(), who: WHO };
+    if (low !== String(i.low == null ? '' : i.low)) args.low = low === '' ? '' : Number(low);
+    closeSheet(); change('api_updateItem', args); toast('Saved');
   });
 }
 function teach(id) {

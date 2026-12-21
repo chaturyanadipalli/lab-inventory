@@ -316,3 +316,9 @@ button.card.scanbig { margin:12px 0; border:2px solid var(--b); }
 .todo1 .n { flex:none; min-width:28px; height:28px; border-radius:14px; background:var(--b2); color:var(--b); font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; padding:0 8px; }
 .todo1.warn .n { background:#fed7aa; color:#9a3412; }
 .todo1 .bar { display:block; height:5px; border-radius:3px; background:#e2e8f0; margin-top:6px; overflow:hidden; } .todo1 .bar i { display:block; height:100%; background:var(--b); }
+
+.sbox .mic { background:#fff !important; color:var(--ink) !important; border:1px solid var(--line) !important; }
+.sbox .mic.on { background:#fee2e2 !important; border-color:#fca5a5 !important; animation:pulse 1s infinite; }
+@keyframes pulse { 50% { transform:scale(1.06); } }
+html.big main, html.big .sheet > div { zoom:1.15; }
+html.big nav button { font-size:12.5px; }
