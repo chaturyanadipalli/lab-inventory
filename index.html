@@ -327,7 +327,7 @@ function liveCamera() {
     stopScan();
     var el = document.createElement('div'); el.className = 'scanner';
     el.innerHTML = '<video playsinline muted autoplay></video>' +
-      '<div class="scantop"><button class="iconbtn" id="camX" aria-label="Close">✕</button><span>Fill the frame with the item, hold still</span></div>' +
+      '<div class="scantop"><button class="iconbtn" id="camX" aria-label="Close">✕</button><span>Fill the frame; for labels, get close and hold still</span></div>' +
       '<div class="scanbot"><button class="shutter" id="camShot" aria-label="Take photo"></button><button class="sec" id="camGal">🖼 Choose from gallery instead</button></div>';
     document.body.appendChild(el);
     SCAN = { on: true, el: el };
@@ -351,10 +351,12 @@ function liveCamera() {
         } catch (e) { fromVideo(); }
       } else fromVideo();
     };
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+    // Ask for the camera's sharpest mode (4K where available) with continuous autofocus, so label print is readable.
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false })
       .then(function (stream) {
         if (!me.on) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
         me.stream = stream; v.srcObject = stream;
+        try { var tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {}
         var p = v.play(); if (p && p.catch) p.catch(function () {});
       })
       .catch(function (e) { stopScan(); toast('Camera blocked. Allow camera access for this site.'); bad(e); });

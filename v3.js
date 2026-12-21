@@ -248,14 +248,46 @@
 
   /* ---------- the lens: identify, count with dots, match the inventory ---------- */
   var LENS = null;
+  /* One photo -> a sharp full view (2048 px) + a close crop of the middle at full resolution, so small label print is readable,
+     and any barcode on it decoded on the phone. */
+  function prepPhoto(file) {
+    return loadImg(file).then(function (img) {
+      var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+      var s = Math.min(1, 2048 / Math.max(W, H)), c = document.createElement('canvas');
+      c.width = Math.round(W * s); c.height = Math.round(H * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      var out = { full: c.toDataURL('image/jpeg', 0.9), crop: '', barcode: '' };
+      if (Math.max(W, H) >= 1600) {                       // the middle 60%, where the frame guide is, at native resolution
+        var cw = W * 0.6, ch = H * 0.6, cs = Math.min(1, 1800 / Math.max(cw, ch)), k = document.createElement('canvas');
+        k.width = Math.round(cw * cs); k.height = Math.round(ch * cs); k.getContext('2d').drawImage(img, W * 0.2, H * 0.2, cw, ch, 0, 0, k.width, k.height);
+        out.crop = k.toDataURL('image/jpeg', 0.9);
+      }
+      return Promise.race([loadZXing(), new Promise(function (ok) { setTimeout(ok, 2500); })]).then(function () {
+        if (typeof ZXing === 'undefined') return out;
+        var b = Math.min(1, 1600 / Math.max(W, H)), z = document.createElement('canvas'); z.width = Math.round(W * b); z.height = Math.round(H * b);
+        var zc = z.getContext('2d'); zc.drawImage(img, 0, 0, z.width, z.height);
+        var r = bcDecodeImageData(zc.getImageData(0, 0, z.width, z.height), z.width, z.height);
+        if (r && r.format !== 'QR_CODE') out.barcode = r.text;
+        return out;
+      }).catch(function () { return out; });
+    });
+  }
+  function runLens(o, p, extra) {
+    busy(true, extra ? 'Reading the close-up…' : 'Identifying and counting…');
+    var t0 = Date.now(), imgs = [{ data: b64(p.full), mime: 'image/jpeg' }];
+    if (extra) imgs.push({ data: b64(extra), mime: 'image/jpeg' }); else if (p.crop) imgs.push({ data: b64(p.crop), mime: 'image/jpeg' });
+    return call('api_lens', { images: imgs, barcode: p.barcode }).then(function (r) {
+      busy(false); r.secs = Math.round((Date.now() - t0) / 1000);
+      LENS = { r: r, photo: p.full, p: p, o: o, dots: (r.points || []).slice() }; lensResult();
+    });
+  }
   window.lensFlow = function (o) {
     o = o || {};
     if (!D.aiEnabled) { if (o.mode === 'add') return addFlow({ locId: o.locId }); return toast('Turn on AI first (setup step 5) to use the lens'); }
-    pickImage().then(function (f) { return toJpeg(f, 1280, 0.85); }).then(function (u) {
-      busy(true, 'Identifying and counting…');
-      var t0 = Date.now();
-      return call('api_lens', { images: [{ data: b64(u), mime: 'image/jpeg' }] }).then(function (r) { busy(false); r.secs = Math.round((Date.now() - t0) / 1000); LENS = { r: r, photo: u, o: o, dots: (r.points || []).slice() }; lensResult(); });
-    }).catch(fail);
+    pickImage().then(prepPhoto).then(function (p) { return runLens(o, p); }).catch(fail);
+  };
+  window.lensCloseUp = function () {
+    var keep = LENS;
+    pickImage().then(function (f) { return toJpeg(f, 2048, 0.9); }).then(function (u) { return runLens(keep.o, keep.p, u); }).catch(fail);
   };
   function lensResult() {
     var r = LENS.r, o = LENS.o;
@@ -264,7 +296,9 @@
     var g = gaugeOf(r.name + ' ' + r.gauge);
     var h = '<div class="shot" id="shot"><img src="' + LENS.photo + '"></div>' +
       '<div class="cnt"><span>Tap a dot to remove it, tap the photo to add one</span><span style="white-space:nowrap"><b id="cn">0</b> ' + esc(r.count_unit || 'units') + '</span></div>' +
-      '<div class="mini"><span>' + (g && GAUGE_HEX[g] ? '<span class="needle" style="background:' + GAUGE_HEX[g] + '"></span>' : '') + esc(r.name || 'Unknown') + '</span>' + (r.cat_no ? '<span>Cat ' + esc(r.cat_no) + '</span>' : '') + (r.lot_no ? '<span>Lot ' + esc(r.lot_no) + '</span>' : '') + '<span>⏱ ' + r.secs + ' s</span></div>';
+      '<div class="mini"><span>' + (g && GAUGE_HEX[g] ? '<span class="needle" style="background:' + GAUGE_HEX[g] + '"></span>' : '') + esc(r.name || 'Unknown') + '</span>' + (r.company || r.brand ? '<span>' + esc(r.company || r.brand) + '</span>' : '') + (r.cat_no ? '<span>Cat ' + esc(r.cat_no) + '</span>' : '') + (r.lot_no ? '<span>Lot ' + esc(r.lot_no) + '</span>' : '') + (r.expiry ? '<span>Exp ' + esc(r.expiry) + '</span>' : '') + (LENS.p && LENS.p.barcode ? '<span>▮▮▮ barcode read</span>' : '') + '<span>⏱ ' + r.secs + ' s</span></div>' +
+      (r.text ? '<details class="card" style="margin-top:8px;padding:10px 12px"><summary class="small"><b>🔤 Read on the label</b> <span class="muted">(tap to see)</span></summary><div class="small" style="margin-top:6px;white-space:pre-wrap">' + esc(String(r.text).replace(/\s*\/\s*/g, '\n')) + '</div></details>' : '') +
+      (r.label_readable === 'partly' || (r.label_readable === 'no' && r.confidence !== 'high') ? '<div class="hint" style="display:flex;gap:10px;align-items:center"><span style="flex:1">' + (r.text ? 'Some of the label was hard to read.' : 'No label text could be read.') + ' A close-up of the label, flat and in focus, fixes most of it.</span><button class="sm" onclick="lensCloseUp()">📷 Close-up</button></div>' : '');
     if (ms.length) h += '<div class="sect"><span>Already in your lab · is it one of these?</span></div>' + ms.map(function (x) {
       var l = loc(x.i.locId);
       return '<div class="card match">' + thumbHtml(x.i.photos[0], icon(x.i.item)) + '<div class="t"><b>' + esc(x.i.item) + '</b><span class="where' + (l ? '' : ' none') + '">📍 ' + esc(l ? shortN(l) + ' · ' + areaShort(l.area) : 'Needs a spot') + '</span> <span class="why">' + (x.i.qty === '' ? 'not counted' : esc(x.i.qty) + ' in stock') + (x.m.why ? ' · ' + esc(x.m.why) : '') + '</span></div><button class="pk" data-m="' + esc(x.i.id) + '">This one</button></div>';
