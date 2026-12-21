@@ -86,7 +86,7 @@ function askAI(q) {
   if (!$('results')) return;
   $('homeQuick').style.display = 'none';
   $('results').innerHTML = '<div class="answer"><div class="lbl">' + (D.aiEnabled ? '✨ Thinking…' : 'Searching…') + '</div>Looking for “' + esc(q) + '”</div>';
-  call('api_ask', { q }, { timeout: 60000 }).then(r => { if ($('results')) answer(r); }).catch(fail);
+  call('api_ask', { q }, { timeout: 90000, ai: true }).then(r => { if ($('results')) answer(r); }).catch(fail);
 }
 function answer(r) {
   let h = '';

@@ -124,7 +124,7 @@ function editItem(id) {
 }
 function teach(id) {
   const i = item(id);
-  takePhoto().then(f => toJpeg(f, 1600, 0.88)).then(u => { busy(true, 'Looking at it…'); return call('api_lens', { images: [img64(u)] }, { timeout: 90000 }); }).then(r => {
+  takePhoto().then(f => toJpeg(f, 1600, 0.88)).then(u => { busy(true, 'Looking at it…'); return call('api_lens', { images: [img64(u)] }, { timeout: 90000, ai: true }); }).then(r => {
     busy(false);
     change('api_setTags', { itemId: id, tags: r.tags });
     toast('✨ Saved: ' + (r.name || 'details'));
@@ -134,7 +134,7 @@ function teach(id) {
 function recount(id) {
   if (!D.aiEnabled) { closeSheet(); return askQty(id); }
   closeSheet();
-  takePhoto('Show all of them in one photo').then(f => toJpeg(f, 1600, 0.88)).then(u => { busy(true, 'Counting…'); return call('api_lens', { images: [img64(u)] }, { timeout: 90000 }); })
+  takePhoto('Show all of them in one photo').then(f => toJpeg(f, 1600, 0.88)).then(u => { busy(true, 'Counting…'); return call('api_lens', { images: [img64(u)] }, { timeout: 90000, ai: true }); })
     .then(r => { busy(false); countSheet(id, r); }).catch(fail);
 }
 function countSheet(id, r) {
