@@ -2,7 +2,7 @@
 import { $, esc, plural } from '../util.js';
 import { D, loc, item, inbox, change, now, status, pendingCount, flush, refresh } from '../store.js';
 import { route, frame, main, act, go, busy, toast, fail, needName, WHO, askName, redraw } from '../ui.js';
-import { call } from '../api.js';
+import { call, pin } from '../api.js';
 import { pickLocation } from './picker.js';
 
 /* ---------- more ---------- */
@@ -18,9 +18,17 @@ function more() {
     row('📲', 'Install on my phone', 'Open it from the home screen like an app', 'data-act="showInstall"') +
     row('👤', 'My name' + (WHO ? ': ' + esc(WHO) : ''), 'Shown in the activity log', 'data-act="name"') +
     row('🔄', 'Sync now', syncText(), 'data-act="syncNow"') +
+    row('🔠', 'Bigger text: ' + (document.documentElement.classList.contains('big') ? 'on' : 'off'), 'Easier to read on the bench and in the cold room', 'data-act="bigText"') +
+    row('🔒', 'Lab PIN', pin.get() ? 'Saved on this phone' : 'Only needed if the lab turned it on', 'data-act="pinSet"') +
+    (D.aiEnabled ? row('✨', 'AI use', '<span id="aiUse">…</span>', 'data-act="aiUse"') : '') +
     row('❔', 'How it works', 'Who enters what, and where it goes', 'data-go="#/help"') +
     '</div>');
+  if (D.aiEnabled) call('api_aiUsage').then(u => { if ($('aiUse')) $('aiUse').textContent = u.today + ' of ' + u.cap + ' photos today · ' + u.month + ' this month'; })
+    .catch(() => { if ($('aiUse')) $('aiUse').textContent = 'Photos the AI looked at'; });
 }
+act('bigText', () => { const on = document.documentElement.classList.toggle('big'); localStorage.setItem('labBig', on ? '1' : '0'); more(); });
+act('pinSet', () => import('../main.js').then(m => m.askPin(() => more())));
+act('aiUse', () => toast('The lens stops after the daily limit to protect the AI budget. The lab admin can change it (AI_DAILY_CAP).', null, 5000));
 function syncText() {
   const n = pendingCount();
   if (n) return plural(n, 'change') + ' waiting to save' + (status.online ? '' : ' (offline)');

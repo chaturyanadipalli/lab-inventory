@@ -3,7 +3,7 @@
 
    What you see = the last server copy (base) + changes still waiting to save (queue), replayed on top.
    So a save never "jumps back" while it is on its way, and a refresh never loses a change. */
-import { call, NetError } from './api.js';
+import { call, NetError, PinError } from './api.js';
 import { nowText, opId } from './util.js';
 
 /* ---------- tiny IndexedDB key/value store (falls back to localStorage) ---------- */
@@ -68,6 +68,7 @@ const LOCAL = {
     if (a.description != null) i.description = a.description;
     if (a.delta != null) i.qty = Math.max(0, (Number(i.qty) || 0) + Number(a.delta));
     else if (a.qty != null) i.qty = a.qty;
+    if (a.low != null) i.low = a.low;
     i.updated = nowText(); i.by = a.who; i.pending = true;
   },
   api_removeItem(s, a) { s.items = s.items.filter(i => i.id !== a.itemId); },
@@ -197,6 +198,7 @@ export async function flush() {
         absorb(r);
         backoff = 0; status.online = true;
       } catch (e) {
+        if (e instanceof PinError) break;                           // waits for the PIN, then flush() again
         if (e instanceof NetError) {
           status.online = false;
           backoff = Math.min(60000, backoff ? backoff * 2 : 3000);

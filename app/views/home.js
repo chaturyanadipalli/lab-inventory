@@ -9,16 +9,19 @@ import { mapSvg, bindMap } from './places.js';
 import { installCard } from './more.js';
 
 const EXAMPLES = ['pink needles', 'nitrile gloves M', '200 µl tips', 'petri dish', 'ethanol'];
-export const lowItems = () => D.items.filter(i => i.locId && i.qty !== '' && i.qty != null && Number(i.qty) <= 2);
+export const lowAt = i => (i.low !== '' && i.low != null && !isNaN(Number(i.low)) ? Number(i.low) : 2);
+export const lowItems = () => D.items.filter(i => i.locId && i.qty !== '' && i.qty != null && Number(i.qty) <= lowAt(i));
 export const checkedThisWeek = id => { const a = D.audit, x = a && a.last && a.last[id]; return x && String(x.date).slice(0, 10) >= a.weekStart ? x : null; };
 let lastQuery = '', coldWaiting = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 function home() {
   frame('home', 'Lab Inventory', 0);
   const nIn = inbox().length, low = lowItems();
   const checked = D.audit ? D.locations.filter(l => checkedThisWeek(l.id)).length : null;
   main('<div class="ask"><div class="hi">' + greet() + (WHO ? ', ' + esc(WHO.split(' ')[0]) : '') + '</div><h2>What are you looking for?</h2>' +
-    '<form class="sbox" id="askForm"><div class="in"><input id="q" type="search" placeholder="Search items or a label code" enterkeyhint="search" autocomplete="off" value="' + esc(lastQuery) + '"></div>' +
+    '<form class="sbox" id="askForm"><div class="in"><input id="q" type="search" placeholder="Search or a label code" enterkeyhint="search" autocomplete="off" value="' + esc(lastQuery) + '"></div>' +
+    (SR ? '<button type="button" class="lens mic" data-act="voice" aria-label="Search by voice">🎤</button>' : '') +
     '<button type="button" class="lens" data-act="lensFind" aria-label="Find with the camera">📷</button></form>' +
     '<div class="chips">' + EXAMPLES.map(e => '<button type="button" data-act="example" data-q="' + esc(e) + '">' + esc(e) + '</button>').join('') +
     '<button type="button" data-act="findBarcode">▮▮▮ Barcode</button></div></div>' +
@@ -29,7 +32,7 @@ function home() {
     '<button class="act3" data-act="lensFind"><span class="e">📷</span><b>What is this?</b><span>Point and ask</span></button></div>' +
     installCard() +
     '<div class="sect"><span>Needs attention</span></div><div class="todo">' +
-    (low.length ? '<button class="todo1 warn" data-go="#/low"><span class="e">⚠️</span><span class="t"><b>Running low</b><span>' + plural(low.length, 'item') + ' at 2 or fewer</span></span><span class="n">' + low.length + '</span></button>' : '') +
+    (low.length ? '<button class="todo1 warn" data-go="#/low"><span class="e">⚠️</span><span class="t"><b>Running low</b><span>' + plural(low.length, 'item') + ' at or below their warning level</span></span><span class="n">' + low.length + '</span></button>' : '') +
     (nIn ? '<button class="todo1 warn" data-go="#/inbox"><span class="e">📍</span><span class="t"><b>New purchases to put away</b><span>Pick a drawer or shelf for each</span></span><span class="n">' + nIn + '</span></button>' : '') +
     '<button class="todo1' + (coldWaiting ? ' warn' : '') + '" data-go="#/cold" id="coldRow"><span class="e">❄️</span><span class="t"><b>Cold items</b><span id="coldWaitN">' + (coldWaiting ? coldWaiting + ' waiting for a box' : '4°C · −20°C · −80°C') + '</span></span><span class="n" id="coldN">' + (coldWaiting || '›') + '</span></button>' +
     '<button class="todo1" data-go="#/audit"><span class="e">✅</span><span class="t"><b>Weekly audit</b><span>' + (checked == null ? '…' : checked + ' of ' + D.locations.length + ' checked this week') + '</span>' +
@@ -103,6 +106,13 @@ function answer(r) {
 
 act('example', d => { lastQuery = d.q; if ($('q')) $('q').value = d.q; quick(d.q); askAI(d.q); });
 act('ask', () => askAI($('q').value));
+act('voice', (d, el) => {
+  const r = new SR(); r.lang = navigator.language || 'en-US'; r.interimResults = true; r.maxAlternatives = 1;
+  el.classList.add('on'); if ($('q')) $('q').placeholder = 'Listening… say what you need';
+  r.onresult = e => { const t = Array.from(e.results).map(x => x[0].transcript).join(''); if ($('q')) { $('q').value = t; lastQuery = t; quick(t); } if (e.results[e.results.length - 1].isFinal) submit(t); };
+  r.onend = r.onerror = () => { el.classList.remove('on'); if ($('q')) $('q').placeholder = 'Search or a label code'; };
+  try { r.start(); } catch (e) { el.classList.remove('on'); }
+});
 act('scan', () => scanLabel(id => go('#/loc/' + id)));
 act('findBarcode', () => scanBarcode(b => {
   busy(true, 'Looking it up…');
@@ -121,7 +131,7 @@ act('findBarcode', () => scanBarcode(b => {
 function low() {
   frame('home', 'Running low', 1);
   const list = lowItems().sort((a, b) => Number(a.qty) - Number(b.qty));
-  main('<p class="muted">Items with 2 or fewer left. Tap one to open its drawer.</p>' + (list.map(i => findCard(i)).join('') || '<div class="ok">Nothing is running low.</div>'));
+  main('<p class="muted">Items at or below their warning level (2 unless you set one on the item: ⋯ More › Edit). Tap one to open its drawer.</p>' + (list.map(i => findCard(i)).join('') || '<div class="ok">Nothing is running low.</div>'));
 }
 
 route('/', home, { live: true });
