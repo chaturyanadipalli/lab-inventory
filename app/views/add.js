@@ -21,6 +21,7 @@ function start() {
   frame('add', 'Add something', 0);
   if (!D.aiEnabled) return startAdd({});
   main('<div class="card center pad"><div style="font-size:52px">📷</div><h2 style="margin:6px 0">Point the camera at it</h2><p class="muted" style="margin:0 0 14px">The lens names it (even without a label), counts how many, and checks whether the lab already has it.</p><button class="bigbtn" data-act="lensAdd">Open the lens</button></div>' +
+    '<button class="card scanbig" data-act="scanNew"><span class="ic">📦</span><span class="t"><b>Scan new items</b><div class="muted">Unpacking a delivery: one photo per item, each goes straight into the inventory</div></span><span class="muted">›</span></button>' +
     '<div class="row"><button class="sec" data-act="addBarcode">▮▮▮ Scan a barcode</button><button class="sec" data-act="addTyped">✎ Type it in</button></div>' +
     '<div class="row" style="margin-top:8px"><button class="sec" data-act="addCold">❄️ Cold item (4 / −20 / −80)</button></div>');
 }

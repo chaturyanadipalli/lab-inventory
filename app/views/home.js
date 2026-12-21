@@ -29,6 +29,7 @@ function home() {
     (low.length ? '<button class="tile2 warn" data-go="#/low"><span class="e">⚠️</span><b>Running low</b><span>' + plural(low.length, 'item') + ' at 2 or fewer</span></button>' : '') +
     '<button class="tile2" data-go="#/audit"><span class="e">✅</span><b>Weekly audit</b><span>' + (checked == null ? '…' : checked + ' of ' + D.locations.length + ' checked') + '</span></button>' +
     (nIn ? '<button class="tile2 warn" data-go="#/inbox"><span class="e">📍</span><b>To place</b><span>' + plural(nIn, 'new purchase') + '</span></button>' : '') +
+    '<button class="tile2" data-act="scanNew"><span class="e">📦</span><b>Scan new items</b><span>Photo by photo into the inventory</span></button>' +
     '<button class="tile2" data-act="lensFind"><span class="e">📷</span><b>What is this?</b><span>Point the lens at anything</span></button>' +
     '<button class="tile2" data-go="#/cold"><span class="e">❄️</span><b>Cold items</b><span id="coldWaitN">' + (coldWaiting ? coldWaiting + ' waiting for a box' : '4°C · −20°C · −80°C') + '</span></button>' +
     (low.length && nIn ? '' : '<a class="tile2 btn" href="labels.html" target="_blank"><span class="e">🏷</span><b>QR labels</b><span>Print once, never again</span></a>') +
