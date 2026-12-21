@@ -301,3 +301,18 @@ a.tile2 { text-decoration:none; }
 button.card.scanbig { margin:12px 0; border:2px solid var(--b); }
 .menu .card .ic, .scanbig .ic { width:40px; height:40px; border-radius:12px; background:var(--b2); display:flex; align-items:center; justify-content:center; font-size:20px; flex:none; }
 .scanbig .t { flex:1; } .scanbig .muted { font-size:13px; font-weight:400; }
+
+/* Home: three big actions + a "needs attention" list */
+.acts3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0 6px; }
+.act3 { flex-direction:column; align-items:flex-start !important; justify-content:flex-start !important; gap:0 !important; min-height:104px; padding:12px 10px !important; border-radius:18px !important; background:#fff !important; color:var(--ink) !important; border:1px solid var(--line) !important; text-align:left; }
+.act3.dark { background:#0f172a !important; color:#fff !important; border-color:#0f172a !important; }
+.act3.green { background:var(--b) !important; color:#fff !important; border-color:var(--b) !important; }
+.act3 .e { font-size:24px; line-height:1; margin-bottom:auto; } .act3 b { display:block; font-size:14px; margin-top:10px; line-height:1.2; }
+.act3 span:last-child { font-size:11.5px; font-weight:500; opacity:.75; }
+.todo { display:flex; flex-direction:column; gap:8px; margin-bottom:6px; }
+.todo1 { justify-content:flex-start !important; gap:12px !important; background:#fff !important; color:var(--ink) !important; border:1px solid var(--line) !important; border-radius:16px !important; padding:12px 14px !important; text-align:left; font-weight:500; }
+.todo1.warn { background:#fff7ed !important; border-color:#fed7aa !important; }
+.todo1 .e { font-size:20px; flex:none; } .todo1 .t { flex:1; min-width:0; } .todo1 .t b { display:block; font-size:14.5px; } .todo1 .t > span { font-size:12.5px; color:var(--mut); }
+.todo1 .n { flex:none; min-width:28px; height:28px; border-radius:14px; background:var(--b2); color:var(--b); font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; padding:0 8px; }
+.todo1.warn .n { background:#fed7aa; color:#9a3412; }
+.todo1 .bar { display:block; height:5px; border-radius:3px; background:#e2e8f0; margin-top:6px; overflow:hidden; } .todo1 .bar i { display:block; height:100%; background:var(--b); }

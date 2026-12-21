@@ -1,7 +1,7 @@
 // Lab Inventory service worker: the app opens instantly from the phone, even with bad signal.
 // App files: served from the phone at once, then quietly updated from the web for next time.
 // Inventory data is not handled here (the app keeps its own copy and talks to Google directly).
-const CACHE = 'lab-inventory-v10';
+const CACHE = 'lab-inventory-v11';
 const SHELL = ['./', 'index.html', 'labels.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'app/app.css', 'app/main.js', 'app/api.js', 'app/store.js', 'app/ui.js', 'app/util.js', 'app/camera.js',
   'app/views/home.js', 'app/views/places.js', 'app/views/loc.js', 'app/views/lens.js', 'app/views/add.js', 'app/views/audit.js', 'app/views/more.js',

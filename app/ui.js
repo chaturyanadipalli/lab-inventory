@@ -103,6 +103,7 @@ export function toast(msg, undo, ms) {
   t.textContent = msg;
   if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { t.remove(); undo(); }; t.appendChild(b); }
   document.body.appendChild(t);
+  if (navigator.vibrate && !/⚠️/.test(msg)) try { navigator.vibrate(12); } catch (e) { /* no buzz */ }
   setTimeout(() => t.remove(), ms || (undo ? 5000 : 2800));
 }
 export function fail(e) { busy(false); if (e && e.message === 'closed') return; toast('⚠️ ' + (e && e.message ? e.message : e)); }
