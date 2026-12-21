@@ -81,7 +81,7 @@ act('addPhoto', () => {
 act('readLabel', () => {
   if (!ADD.photos.length) return;
   busy(true, 'Reading the label…');
-  call('api_readLabel', { images: ADD.photos.map(img64) }, { timeout: 90000 }).then(r => {
+  call('api_readLabel', { images: ADD.photos.map(img64) }, { timeout: 90000, ai: true }).then(r => {
     busy(false);
     fill('fName', r.name, true); fill('fCompany', r.company, true); fill('fCat', r.cat_no, true); fill('fLot', r.lot_no, true); fill('fAmount', r.amount, true); fill('fDesc', r.description, true);
     if (/^\d{4}-\d{2}-\d{2}$/.test(r.expiry || '')) fill('fExp', r.expiry, true);

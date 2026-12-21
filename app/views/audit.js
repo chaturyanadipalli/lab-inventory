@@ -86,7 +86,7 @@ act('check', d => {
   if (!D.aiEnabled) return go('#/audit/' + id);
   takePhoto('Open it fully and fit everything in one photo').then(f => toJpeg(f, 1600, 0.85)).then(u => {
     busy(true, 'Comparing with the sheet…');
-    return call('api_checkDrawer', { locId: id, images: [img64(u)] }, { timeout: 120000 }).then(r => { busy(false); CHECK = { id, r, photo: u }; go('#/check/' + id); });
+    return call('api_checkDrawer', { locId: id, images: [img64(u)] }, { timeout: 90000, ai: true }).then(r => { busy(false); CHECK = { id, r, photo: u }; go('#/check/' + id); });
   }).catch(fail);
 });
 function checkResult(id) {

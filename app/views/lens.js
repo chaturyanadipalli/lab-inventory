@@ -16,10 +16,10 @@ export function lensFlow(o) {
   takePhoto('Fill the frame with it. For labels, get close and hold still.').then(prepPhoto).then(p => run(o, p)).catch(fail);
 }
 function run(o, p, extra) {
-  busy(true, extra ? 'Reading the close-up…' : 'Identifying and counting…');
+  busy(true, extra ? 'Reading the close-up…' : 'Identifying and counting… (usually 10–40 s)');
   const t0 = Date.now(), imgs = [img64(p.full)];
   if (extra) imgs.push(img64(extra)); else if (p.crop) imgs.push(img64(p.crop));
-  return call('api_lens', { images: imgs, barcode: p.barcode }, { timeout: 120000 }).then(r => {
+  return call('api_lens', { images: imgs, barcode: p.barcode }, { timeout: 90000, ai: true }).then(r => {
     busy(false); r.secs = Math.round((Date.now() - t0) / 1000);
     LENS = { r, photo: p.full, p, o, dots: (r.points || []).slice() };
     go('#/lens');
