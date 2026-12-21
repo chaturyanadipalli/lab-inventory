@@ -1,0 +1,157 @@
+/* One drawer or shelf: drawn open with its items, item cards with instant +/−, move, remove (with Undo), photos and its label. */
+import { $, $$, esc, icon, needleDot, tagChips, shortN, labelOf, num, areaShort, labelName, itemPhoto, thumb, loadScript, plural } from '../util.js';
+import { D, loc, item, itemsIn, change, bump, now, isPending } from '../store.js';
+import { route, frame, main, act, go, sheet, closeSheet, viewer, busy, toast, fail, needName, WHO } from '../ui.js';
+import { call } from '../api.js';
+import { takePhoto, toJpeg, img64, b64 } from '../camera.js';
+import { pickLocation } from './picker.js';
+import { areaHash } from './places.js';
+
+const qrSrc = l => (l.code && D.qrBase ? D.qrBase + l.code : location.origin + location.pathname + '?loc=' + encodeURIComponent(l.id));
+
+function showLoc(id, litItem) {
+  const l = loc(id);
+  if (!l) { frame('places', 'Not found', 1); return main('<div class="hint">This label is not linked to a drawer or shelf. It may have been renamed or removed.</div><button class="full" data-go="#/places">See all drawers & shelves</button>'); }
+  frame('places', shortN(l), 1);
+  const its = itemsIn(id), isDrawer = l.type === 'Drawer';
+  const tiles = its.map((i, k) => {
+    const q = i.qty === '' || i.qty == null ? '' : i.qty, ph = itemPhoto(i, 200);
+    return '<button class="it' + (i.id === litItem ? ' lit' : '') + (isPending(i.id) ? ' sync' : '') + '" style="animation-delay:' + Math.min(k * 40, 600) + 'ms" data-act="pop" data-id="' + esc(i.id) + '">' +
+      (ph ? '<img src="' + esc(ph) + '" loading="lazy" alt="">' : '<span class="e">' + icon(i.item) + '</span>') +
+      '<span class="nm2">' + needleDot(i.item) + esc(i.item) + '</span><span class="q' + (q === '' ? ' none' : '') + '">' + (q === '' ? '#?' : esc(q)) + '</span></button>';
+  }).join('') || '<p class="empty">Empty. Tap 📷 Add here.</p>';
+  main('<div class="locbar">' + (l.code ? '<button class="code" data-act="label" data-id="' + esc(id) + '">' + esc(l.code) + ' <small>🏷 label</small></button>' : '') +
+    '<span class="muted">' + esc(areaShort(l.area)) + (labelOf(l) ? ' · ' + esc(labelOf(l)) : '') + ' · ' + plural(its.length, 'item') + '</span></div>' +
+    (isDrawer ? '<div class="open"><div class="tray"><div class="inner">' + tiles + '</div></div><div class="front"><span>' + esc(num(l)) + '</span></div></div>'
+      : '<div class="sview"><div class="inner">' + tiles + '</div><div class="board"><span>' + esc(num(l)) + '</span></div></div>') +
+    '<div class="row" style="margin-top:16px"><button data-act="lensAdd" data-loc="' + esc(id) + '">📷 Add here</button><button class="sec" data-act="check" data-id="' + esc(id) + '">🔎 Check this ' + (isDrawer ? 'drawer' : 'shelf') + '</button></div>' +
+    '<div class="row" style="margin-top:8px"><button class="sec sm" data-go="#/add/form/' + esc(id) + '">✎ Type an item in</button><button class="sec sm" data-go="' + esc(areaHash(l.area)) + '/' + esc(id) + '">🗺 Show on map</button></div>' +
+    '<div class="sect"><span>Photos of the inside</span><span>' + l.photoIds.length + ' of 3</span></div>' +
+    '<div class="gallery">' + l.photoIds.map(p => '<div class="ph"><img src="' + esc(thumb(p, 1200)) + '" data-act="view" data-src="' + esc(thumb(p, 2000)) + '" alt="Inside ' + esc(shortN(l)) + '"><button class="x" data-act="delLocPhoto" data-id="' + esc(id) + '" data-f="' + esc(p) + '" aria-label="Delete photo">✕</button></div>').join('') +
+    (l.photoIds.length < 3 ? '<button class="addph" data-act="locPhoto" data-id="' + esc(id) + '"><span style="font-size:30px">📸</span>Add a photo</button>' : '') + '</div>' +
+    '<p class="muted small">Tap an item for its card: count, take one, move, photos.</p>');
+  const li = document.querySelector('#main .it.lit'); if (li) li.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+/* ---------- the item card ---------- */
+function itemPop(id) {
+  const i = item(id); if (!i) return;
+  const l = loc(i.locId), q = i.qty === '' || i.qty == null ? null : Number(i.qty), ph = itemPhoto(i, 800);
+  sheet('<div class="pophero">' + (ph ? '<img src="' + esc(ph) + '" data-act="view" data-src="' + esc(ph) + '" alt="">' : icon(i.item)) + '</div>' +
+    '<h3 class="poph">' + needleDot(i.item, 14) + esc(i.item) + '</h3>' +
+    (i.description ? '<div class="muted small">' + esc(i.description) + '</div>' : '') + '<div>' + tagChips(i.tags) + '</div>' +
+    (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') +
+    '<div class="stepper"><button data-act="step" data-id="' + esc(id) + '" data-d="-1" aria-label="One less">−</button><div style="text-align:center"><b id="pQ">' + (q === null ? '?' : q) + '</b><div class="muted small" id="pQs">' + (q === null ? 'not counted yet' : 'in stock') + '</div></div><button data-act="step" data-id="' + esc(id) + '" data-d="1" aria-label="One more">＋</button></div>' +
+    '<div class="acts2"><button data-act="took" data-id="' + esc(id) + '">✋ Took one</button><button class="sec" data-act="move" data-id="' + esc(id) + '">↔ Move</button>' +
+    '<button class="sec" data-act="recount" data-id="' + esc(id) + '">' + (D.aiEnabled ? '📷 Recount' : '# Count') + '</button><button class="sec" data-act="more" data-id="' + esc(id) + '">⋯ More</button></div>' +
+    (i.updated ? '<p class="muted small" style="margin:10px 0 0">Updated ' + esc(i.updated) + (i.by ? ' by ' + esc(i.by) : '') + '</p>' : ''));
+}
+const refreshPop = id => { const i = item(id); if (i && $('pQ')) { $('pQ').textContent = i.qty === '' ? '?' : i.qty; $('pQs').textContent = 'saving…'; } };
+
+act('pop', d => itemPop(d.id));
+act('step', d => needName(() => { const i = item(d.id); if (!i) return; if (i.qty === '' && Number(d.d) < 0) return; bump(d.id, Number(d.d), WHO); refreshPop(d.id); }));
+act('took', d => needName(() => {
+  const i = item(d.id); closeSheet();
+  if (i.qty === '' || i.qty == null) return askQty(d.id);
+  bump(d.id, -1, WHO);
+  toast('Took one · ' + Math.max(0, Number(i.qty) - 1) + ' left', () => bump(d.id, 1, WHO));
+}));
+act('move', d => moveItem(d.id));
+act('more', d => itemMenu(d.id));
+act('recount', d => recount(d.id));
+act('view', d => viewer(d.src));
+act('label', d => labelSheet(d.id));
+act('locPhoto', d => needName(() => takePhoto('Take a photo of the inside').then(f => { busy(true, 'Uploading photo…'); return toJpeg(f, 1600); })
+  .then(u => now('api_uploadLocPhoto', { locId: d.id, data: b64(u), mime: 'image/jpeg', who: WHO }, { timeout: 90000 }))
+  .then(() => { busy(false); toast('Photo saved'); }).catch(fail)));
+act('delLocPhoto', d => {
+  sheet('<h3>Delete this photo?</h3><p class="muted">It is taken off this drawer or shelf. The file stays in the Lab Inventory Photos folder in Drive.</p><div class="row"><button class="sec" data-act="close">Cancel</button><button class="danger-btn" id="dOk">Delete</button></div>');
+  $('dOk').onclick = () => { closeSheet(); busy(true, 'Removing…'); now('api_deleteLocPhoto', { locId: d.id, fileId: d.f, who: WHO }).then(() => busy(false)).catch(fail); };
+});
+act('close', () => closeSheet());
+
+export function askQty(id, then) {
+  sheet('<h3>How many are there?</h3><input id="qv" type="number" inputmode="numeric" min="0" placeholder="e.g. 5"><div class="gap"></div><button class="full" id="qOk">Save</button>');
+  const ok = () => { const v = $('qv').value; if (v === '') return; closeSheet(); setQty(id, Number(v)); if (then) then(); };
+  $('qOk').onclick = ok; $('qv').onkeydown = e => { if (e.key === 'Enter') ok(); };
+  setTimeout(() => $('qv') && $('qv').focus(), 50);
+}
+export function setQty(id, n, msg) {
+  needName(() => {
+    const old = item(id).qty;
+    change('api_updateItem', { itemId: id, qty: n, who: WHO });
+    if (msg) toast(msg, () => change('api_updateItem', { itemId: id, qty: old === '' ? '' : Number(old), who: WHO }));
+  });
+}
+export function moveItem(id) {
+  const i = item(id), from = i.locId;
+  pickLocation('Move “' + i.item + '” to…', from, to => needName(() => {
+    change('api_moveItem', { itemId: id, toLoc: to, who: WHO });
+    toast('Moved to ' + shortN(loc(to)), from ? () => change('api_moveItem', { itemId: id, toLoc: from, who: WHO }) : null);
+  }), i.item + ' ' + i.description);
+}
+export function removeItem(id) {
+  const i = item(id); if (!i) return;
+  const copy = { id: i.id, locId: i.locId, item: i.item, description: i.description, qty: i.qty, tags: i.tags, photoIds: i.photoIds };
+  needName(() => {
+    change('api_removeItem', { itemId: id, who: WHO });
+    toast('Removed ' + i.item, () => change('api_addItem', Object.assign({}, copy, { who: WHO, note: 'Undo remove' })));
+  });
+}
+
+function itemMenu(id) {
+  const i = item(id);
+  sheet('<h3>' + esc(i.item) + '</h3><div class="menu">' +
+    '<button class="card" id="mEdit"><span class="ic">✎</span><span class="t">Edit name or details</span></button>' +
+    (D.aiEnabled ? '<button class="card" id="mTeach"><span class="ic">📷</span><span class="t">Let the AI look at it<div class="muted">colour, size, gauge and a count</div></span></button>' : '') +
+    (i.photoIds.length < 3 ? '<button class="card" id="mPhoto"><span class="ic">📸</span><span class="t">Add a photo (' + i.photoIds.length + ' of 3)</span></button>' : '') +
+    (i.photoIds.length ? '<button class="card" id="mDelPh"><span class="ic">🗑</span><span class="t">Remove the last photo</span></button>' : '') +
+    '<button class="card danger" id="mRemove"><span class="ic">➖</span><span class="t">Remove: used up or thrown away</span></button></div>');
+  $('mEdit').onclick = () => editItem(id);
+  if ($('mTeach')) $('mTeach').onclick = () => { closeSheet(); teach(id); };
+  if ($('mPhoto')) $('mPhoto').onclick = () => needName(() => { closeSheet(); takePhoto().then(f => { busy(true, 'Uploading photo…'); return toJpeg(f, 1600); })
+    .then(u => now('api_addItemPhoto', { itemId: id, data: b64(u), mime: 'image/jpeg', who: WHO }, { timeout: 90000 })).then(() => { busy(false); toast('Photo added'); }).catch(fail); });
+  if ($('mDelPh')) $('mDelPh').onclick = () => { closeSheet(); busy(true, 'Removing…'); now('api_deleteItemPhoto', { itemId: id, fileId: i.photoIds[i.photoIds.length - 1], who: WHO }).then(() => busy(false)).catch(fail); };
+  $('mRemove').onclick = () => { closeSheet(); removeItem(id); };
+}
+function editItem(id) {
+  const i = item(id);
+  sheet('<h3>Edit item</h3><label for="en">Name</label><input id="en" value="' + esc(i.item) + '"><label for="ed">Details</label><input id="ed" value="' + esc(i.description) + '"><div class="gap"></div><button class="full" id="eOk">Save</button>');
+  $('eOk').onclick = () => needName(() => {
+    const name = $('en').value.trim(); if (!name) return;
+    closeSheet(); change('api_updateItem', { itemId: id, item: name, description: $('ed').value.trim(), who: WHO }); toast('Saved');
+  });
+}
+function teach(id) {
+  const i = item(id);
+  takePhoto().then(f => toJpeg(f, 1600, 0.88)).then(u => { busy(true, 'Looking at it…'); return call('api_lens', { images: [img64(u)] }, { timeout: 90000 }); }).then(r => {
+    busy(false);
+    change('api_setTags', { itemId: id, tags: r.tags });
+    toast('✨ Saved: ' + (r.name || 'details'));
+    if (r.count && String(r.count) !== String(i.qty)) countSheet(id, r);
+  }).catch(fail);
+}
+function recount(id) {
+  if (!D.aiEnabled) { closeSheet(); return askQty(id); }
+  closeSheet();
+  takePhoto('Show all of them in one photo').then(f => toJpeg(f, 1600, 0.88)).then(u => { busy(true, 'Counting…'); return call('api_lens', { images: [img64(u)] }, { timeout: 90000 }); })
+    .then(r => { busy(false); countSheet(id, r); }).catch(fail);
+}
+function countSheet(id, r) {
+  const i = item(id), was = i.qty === '' ? 'nothing yet' : i.qty;
+  sheet('<h3>The camera counted ' + (r.count_how === 'counted' ? '' : 'about ') + esc(r.count || 0) + '</h3><p class="muted">The sheet says ' + esc(was) + '.</p>' +
+    '<button class="full" id="cY">Set to ' + esc(r.count || 0) + '</button><div class="gap8"></div><button class="sec full" data-act="close">Keep ' + esc(i.qty === '' ? 'blank' : i.qty) + '</button>');
+  $('cY').onclick = () => { closeSheet(); setQty(id, Number(r.count) || 0, 'Count set to ' + (Number(r.count) || 0)); };
+}
+
+/* ---------- the printed label ---------- */
+export function labelSheet(id) {
+  const l = loc(id), addr = qrSrc(l).replace(/^https?:\/\//, '');
+  sheet('<h3 style="text-align:center">Printed label · 1.5 × 1.5 in</h3><div class="lab15"><div class="q" id="lq"></div><div class="n">' + esc(labelName(l)) + '</div><div class="a">' + esc(addr) + '</div></div>' +
+    '<div class="answer" style="font-size:14px"><div class="lbl">Why it never needs reprinting</div>The QR holds only <b>' + esc(addr) + '</b>. Code <b>' + esc(l.code) + '</b> belongs to this ' + l.type.toLowerCase() + ' for good: rename it, empty it, or rebuild the app, and the label still opens it. If a label gets scratched, type <b>' + esc(l.code) + '</b> in the search box.</div>' +
+    '<div class="row"><a class="btn sec" href="labels.html" target="_blank">🖨 Print labels</a><button data-act="close">Done</button></div>');
+  loadScript('https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js').then(() => { if ($('lq')) new window.QRCode($('lq'), { text: qrSrc(l), width: 300, height: 300, correctLevel: window.QRCode.CorrectLevel.M }); }).catch(() => {});
+}
+
+route('/loc/([^/]+)', id => showLoc(id), { live: true, depth: 1 });
+route('/loc/([^/]+)/([^/]+)', showLoc, { live: true, depth: 1 });
