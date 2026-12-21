@@ -49,7 +49,7 @@ function paintStatus(s) {
 async function boot() {
   whoLabel();
   $('backBtn').onclick = back;
-  $('whoBtn').onclick = () => askName();
+  if ($('whoBtn')) $('whoBtn').onclick = () => askName();
   $('scanBtn').onclick = () => scanLabel(id => go('#/loc/' + id));
   window.addEventListener('hashchange', () => { stopScan(); show(); });
   store.onStatus(paintStatus);

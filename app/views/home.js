@@ -1,4 +1,4 @@
-/* Home: search, scan, the "for you" tiles, the lab map, recently changed. Also the "running low" list. */
+/* Home: search, three big actions, what needs attention, the lab map, recently changed. Also the "running low" list. */
 import { $, $$, esc, greet, plural, debounce, COLOUR_GAUGE, areaShort } from '../util.js';
 import { D, loc, inbox, byCode, item } from '../store.js';
 import { route, frame, main, act, go, WHO, busy, fail } from '../ui.js';
@@ -18,21 +18,22 @@ function home() {
   const nIn = inbox().length, low = lowItems();
   const checked = D.audit ? D.locations.filter(l => checkedThisWeek(l.id)).length : null;
   main('<div class="ask"><div class="hi">' + greet() + (WHO ? ', ' + esc(WHO.split(' ')[0]) : '') + '</div><h2>What are you looking for?</h2>' +
-    '<form class="sbox" id="askForm"><div class="in"><input id="q" type="search" placeholder="e.g. pink needles, gloves M, K7Q…" enterkeyhint="search" autocomplete="off" value="' + esc(lastQuery) + '"></div>' +
+    '<form class="sbox" id="askForm"><div class="in"><input id="q" type="search" placeholder="Search items or a label code" enterkeyhint="search" autocomplete="off" value="' + esc(lastQuery) + '"></div>' +
     '<button type="button" class="lens" data-act="lensFind" aria-label="Find with the camera">📷</button></form>' +
     '<div class="chips">' + EXAMPLES.map(e => '<button type="button" data-act="example" data-q="' + esc(e) + '">' + esc(e) + '</button>').join('') +
     '<button type="button" data-act="findBarcode">▮▮▮ Barcode</button></div></div>' +
     '<div id="results"></div><div id="homeQuick">' +
-    '<button class="bigscan" data-act="scan"><span class="e">⌗</span><div><b>Scan a drawer or shelf label</b><span>Opens it straight away</span></div></button>' +
+    '<div class="acts3">' +
+    '<button class="act3 dark" data-act="scan"><span class="e">⌗</span><b>Scan a label</b><span>Open a drawer</span></button>' +
+    '<button class="act3 green" data-act="scanNew"><span class="e">📦</span><b>Add new items</b><span>Photo by photo</span></button>' +
+    '<button class="act3" data-act="lensFind"><span class="e">📷</span><b>What is this?</b><span>Point and ask</span></button></div>' +
     installCard() +
-    '<div class="sect"><span>For you</span></div><div class="tiles2">' +
-    (low.length ? '<button class="tile2 warn" data-go="#/low"><span class="e">⚠️</span><b>Running low</b><span>' + plural(low.length, 'item') + ' at 2 or fewer</span></button>' : '') +
-    '<button class="tile2" data-go="#/audit"><span class="e">✅</span><b>Weekly audit</b><span>' + (checked == null ? '…' : checked + ' of ' + D.locations.length + ' checked') + '</span></button>' +
-    (nIn ? '<button class="tile2 warn" data-go="#/inbox"><span class="e">📍</span><b>To place</b><span>' + plural(nIn, 'new purchase') + '</span></button>' : '') +
-    '<button class="tile2" data-act="scanNew"><span class="e">📦</span><b>Scan new items</b><span>Photo by photo into the inventory</span></button>' +
-    '<button class="tile2" data-act="lensFind"><span class="e">📷</span><b>What is this?</b><span>Point the lens at anything</span></button>' +
-    '<button class="tile2" data-go="#/cold"><span class="e">❄️</span><b>Cold items</b><span id="coldWaitN">' + (coldWaiting ? coldWaiting + ' waiting for a box' : '4°C · −20°C · −80°C') + '</span></button>' +
-    (low.length && nIn ? '' : '<a class="tile2 btn" href="labels.html" target="_blank"><span class="e">🏷</span><b>QR labels</b><span>Print once, never again</span></a>') +
+    '<div class="sect"><span>Needs attention</span></div><div class="todo">' +
+    (low.length ? '<button class="todo1 warn" data-go="#/low"><span class="e">⚠️</span><span class="t"><b>Running low</b><span>' + plural(low.length, 'item') + ' at 2 or fewer</span></span><span class="n">' + low.length + '</span></button>' : '') +
+    (nIn ? '<button class="todo1 warn" data-go="#/inbox"><span class="e">📍</span><span class="t"><b>New purchases to put away</b><span>Pick a drawer or shelf for each</span></span><span class="n">' + nIn + '</span></button>' : '') +
+    '<button class="todo1' + (coldWaiting ? ' warn' : '') + '" data-go="#/cold" id="coldRow"><span class="e">❄️</span><span class="t"><b>Cold items</b><span id="coldWaitN">' + (coldWaiting ? coldWaiting + ' waiting for a box' : '4°C · −20°C · −80°C') + '</span></span><span class="n" id="coldN">' + (coldWaiting || '›') + '</span></button>' +
+    '<button class="todo1" data-go="#/audit"><span class="e">✅</span><span class="t"><b>Weekly audit</b><span>' + (checked == null ? '…' : checked + ' of ' + D.locations.length + ' checked this week') + '</span>' +
+    (checked == null ? '' : '<i class="bar"><i style="width:' + Math.round(100 * checked / Math.max(1, D.locations.length)) + '%"></i></i>') + '</span><span class="n">›</span></button>' +
     '</div><div class="sect"><span>Your lab</span><span>tap an area</span></div><div class="map" id="hm">' + mapSvg() + '</div>' +
     '<div class="sect"><span>Recently changed</span></div><div id="recent">' + recent() + '</div></div>');
   bindMap($('hm'));
@@ -40,7 +41,7 @@ function home() {
   q.oninput = debounce(() => { lastQuery = q.value; quick(q.value); }, 200);
   $('askForm').onsubmit = e => { e.preventDefault(); submit(q.value); q.blur(); };
   if (lastQuery) quick(lastQuery);
-  if (coldWaiting == null) call('api_coldLog').then(rows => { coldWaiting = rows.filter(r => !/✅/.test(r.status)).length; if ($('coldWaitN') && coldWaiting) $('coldWaitN').textContent = coldWaiting + ' waiting for a box'; }).catch(() => {});
+  if (coldWaiting == null) call('api_coldLog').then(rows => { coldWaiting = rows.filter(r => !/✅/.test(r.status)).length; if ($('coldWaitN') && coldWaiting) { $('coldWaitN').textContent = coldWaiting + ' waiting for a box'; $('coldN').textContent = coldWaiting; $('coldRow').classList.add('warn'); } }).catch(() => {});
 }
 function recent() {
   return D.items.filter(i => i.locId).sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 4).map(i => findCard(i)).join('') || '<p class="muted">Nothing yet.</p>';
