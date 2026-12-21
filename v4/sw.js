@@ -1,11 +1,11 @@
 // Lab Inventory service worker: the app opens instantly from the phone, even with bad signal.
 // App files: served from the phone at once, then quietly updated from the web for next time.
 // Inventory data is not handled here (the app keeps its own copy and talks to Google directly).
-const CACHE = 'lab-inventory-v9';
+const CACHE = 'lab-inventory-v10';
 const SHELL = ['./', 'index.html', 'labels.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'app/app.css', 'app/main.js', 'app/api.js', 'app/store.js', 'app/ui.js', 'app/util.js', 'app/camera.js',
   'app/views/home.js', 'app/views/places.js', 'app/views/loc.js', 'app/views/lens.js', 'app/views/add.js', 'app/views/audit.js', 'app/views/more.js',
-  'app/views/parts.js', 'app/views/picker.js'];
+  'app/views/parts.js', 'app/views/picker.js', 'app/views/scan.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting()));

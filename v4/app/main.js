@@ -10,6 +10,7 @@ import './views/lens.js';
 import './views/add.js';
 import './views/audit.js';
 import './views/more.js';
+import './views/scan.js';
 
 /* Where to start: a printed label (lab.m8.ink/K7Q, ?c=K7Q, ?loc=D-A1-A), an old link (?inbox=1, ?audit=1), or the last hash. */
 function startHash() {
