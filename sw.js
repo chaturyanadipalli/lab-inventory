@@ -6,7 +6,7 @@ const PREFIX = PREVIEW ? 'lab-preview-' : 'lab-inventory-', CACHE = PREFIX + 'v1
 const SHELL = ['./', 'index.html', 'labels.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'app/app.css', 'app/main.js', 'app/api.js', 'app/store.js', 'app/ui.js', 'app/util.js', 'app/camera.js',
   'app/views/home.js', 'app/views/places.js', 'app/views/loc.js', 'app/views/lens.js', 'app/views/add.js', 'app/views/audit.js', 'app/views/more.js',
-  'app/views/parts.js', 'app/views/picker.js', 'app/views/scan.js'];
+  'app/views/parts.js', 'app/views/picker.js', 'app/views/scan.js', 'app/views/scanner.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting()));
