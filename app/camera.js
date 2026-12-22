@@ -246,3 +246,72 @@ export async function prepPhoto(file) {
   } catch (e) { /* the photo still goes to the lens */ }
   return out;
 }
+
+/* ---------- Scan anything: one camera for drawer labels, product barcodes, and "what is this?" photos ----------
+   Drawer label QR  -> h.label(locId)          (opens at once)
+   Product barcode  -> h.barcode({key, cat..}) (lot/expiry parsed)
+   Shutter button   -> h.photo(File)           (goes to the AI lens)
+   Phones with a built-in barcode reader (most Android) use it: fast, nothing to download. Others use ZXing. */
+async function anyReader() {
+  if ('BarcodeDetector' in window) {
+    try {
+      const want = ['qr_code', 'data_matrix', 'code_128', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_39', 'itf'];
+      const have = await BarcodeDetector.getSupportedFormats(), f = want.filter(x => have.indexOf(x) >= 0);
+      if (f.indexOf('qr_code') >= 0 && f.length > 1) {
+        const d = new BarcodeDetector({ formats: f });
+        return async src => { const r = (await d.detect(src))[0]; return r ? { text: r.rawValue, format: String(r.format).toUpperCase() } : null; };
+      }
+    } catch (e) { /* fall back */ }
+  }
+  const [qr] = await Promise.all([qrReader(), loadZXing().catch(() => null)]);
+  const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+  let flip = false;
+  return async v => {
+    flip = !flip;
+    if (flip) { const t = await qr(v); return t ? { text: t, format: 'QR_CODE' } : null; }   // alternate: QR, then other barcodes
+    if (!window.ZXing) return null;
+    const vw = v.videoWidth, vh = v.videoHeight, cw = Math.round(vw * 0.9), ch = Math.round(vh * 0.7), s = Math.min(1, 1000 / cw);
+    c.width = Math.round(cw * s); c.height = Math.round(ch * s);
+    ctx.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+    return bcDecode(ctx.getImageData(0, 0, c.width, c.height), c.width, c.height);
+  };
+}
+const isLabel = t => /[?&](loc|c)=|m8\.ink\/[A-Za-z0-9]{2,6}\b|\/exec\/[A-Za-z0-9]{2,6}\b/i.test(t);
+
+export function scanAny(h) {
+  if (!hasCam()) return pickFile(true).then(f => h.photo(f)).catch(() => {});
+  const me = overlay('<video playsinline muted autoplay></video><div class="frame any"></div>' +
+    '<div class="scantop"><button class="iconbtn" data-x aria-label="Close">✕</button><span>Scan</span></div>' +
+    '<div class="scanbot"><div class="scanmodes"><span>⌗ Drawer label</span><span>▮▮▮ Barcode</span><span>📸 Anything else</span></div>' +
+    '<div data-msg>Starting camera…</div>' +
+    '<div class="shutrow"><button class="ghostdark" data-ph aria-label="Use a saved photo">🖼</button><button class="shutter" data-shut aria-label="What is this? Take a photo for the AI"></button><span class="shutlbl">What is<br>this?</span></div></div>');
+  const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]');
+  el.querySelector('[data-x]').onclick = stopScan;
+  el.querySelector('[data-ph]').onclick = () => { stopScan(); pickFile(false).then(f => h.photo(f)).catch(() => {}); };
+  el.querySelector('[data-shut]').onclick = () => {
+    if (!v.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+    c.toBlob(b => { stopScan(); h.photo(new File([b], 'photo.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+  };
+  Promise.all([anyReader(), openCam(me, v, [1920, 1080])]).then(([read]) => {
+    msg.textContent = 'Point at a label or barcode, it scans by itself';
+    let reading = false;
+    const tick = async () => {
+      if (!me.on) return;
+      requestAnimationFrame(tick);
+      const t = Date.now(); if (reading || t - me.last < 140 || v.readyState < 2 || !v.videoWidth) return;
+      me.last = t; reading = true;
+      try {
+        const r = await read(v);
+        if (!r || !r.text || !me.on) return;
+        if (isLabel(r.text) || r.format === 'QR_CODE') {
+          const id = labelId(r.text);
+          if (loc(id)) { vibrate(); stopScan(); h.label(id); return; }
+          if (isLabel(r.text)) { msg.textContent = 'This label is not linked to a drawer or shelf'; return; }
+        }
+        vibrate(); stopScan(); h.barcode(readBarcode(r.text, r.format));
+      } catch (e) { /* keep trying */ } finally { reading = false; }
+    };
+    tick();
+  }).catch(e => { if (e.message === 'closed') return; stopScan(); toast('Camera blocked. Allow camera access for this site, or pick a photo.'); });
+}

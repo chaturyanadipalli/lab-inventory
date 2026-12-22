@@ -1,7 +1,7 @@
-/* Home: search, three big actions, what needs attention, the lab map, recently changed. Also the "running low" list. */
+/* Home (Find): search, Scan / Add / Lab map, what needs attention, the lab map, recently changed. Also the "running low" list. */
 import { $, $$, esc, greet, plural, debounce, COLOUR_GAUGE, areaShort } from '../util.js';
 import { D, loc, inbox, byCode, item } from '../store.js';
-import { route, frame, main, act, go, WHO, busy, fail } from '../ui.js';
+import { route, frame, main, act, go, WHO, busy, fail, sheet, closeSheet } from '../ui.js';
 import { call } from '../api.js';
 import { scanLabel, scanBarcode } from '../camera.js';
 import { findCard, locCard, coldCard } from './parts.js';
@@ -22,14 +22,14 @@ function home() {
   main('<div class="ask"><div class="hi">' + greet() + (WHO ? ', ' + esc(WHO.split(' ')[0]) : '') + '</div><h2>What are you looking for?</h2>' +
     '<form class="sbox" id="askForm"><div class="in"><input id="q" type="search" placeholder="Search or a label code" enterkeyhint="search" autocomplete="off" value="' + esc(lastQuery) + '"></div>' +
     (SR ? '<button type="button" class="lens mic" data-act="voice" aria-label="Search by voice">🎤</button>' : '') +
-    '<button type="button" class="lens" data-act="lensFind" aria-label="Find with the camera">📷</button></form>' +
+    '</form>' +
     '<div class="chips">' + EXAMPLES.map(e => '<button type="button" data-act="example" data-q="' + esc(e) + '">' + esc(e) + '</button>').join('') +
     '<button type="button" data-act="findBarcode">▮▮▮ Barcode</button></div></div>' +
     '<div id="results"></div><div id="homeQuick">' +
     '<div class="acts3">' +
-    '<button class="act3 dark" data-act="scan"><span class="e">⌗</span><b>Scan a label</b><span>Open a drawer</span></button>' +
+    '<button class="act3 dark" data-act="scanAny"><span class="e">⌗</span><b>Scan</b><span>Label, barcode or anything</span></button>' +
     '<button class="act3 green" data-act="scanNew"><span class="e">📦</span><b>Add new items</b><span>Photo by photo</span></button>' +
-    '<button class="act3" data-act="lensFind"><span class="e">📷</span><b>What is this?</b><span>Point and ask</span></button></div>' +
+    '<button class="act3" data-act="mapPop"><span class="e">🗺</span><b>Lab map</b><span>Every drawer & shelf</span></button></div>' +
     installCard() +
     '<div class="sect"><span>Needs attention</span></div><div class="todo">' +
     (low.length ? '<button class="todo1 warn" data-go="#/low"><span class="e">⚠️</span><span class="t"><b>Running low</b><span>' + plural(low.length, 'item') + ' at or below their warning level</span></span><span class="n">' + low.length + '</span></button>' : '') +
@@ -37,9 +37,9 @@ function home() {
     '<button class="todo1' + (coldWaiting ? ' warn' : '') + '" data-go="#/cold" id="coldRow"><span class="e">❄️</span><span class="t"><b>Cold items</b><span id="coldWaitN">' + (coldWaiting ? coldWaiting + ' waiting for a box' : '4°C · −20°C · −80°C') + '</span></span><span class="n" id="coldN">' + (coldWaiting || '›') + '</span></button>' +
     '<button class="todo1" data-go="#/audit"><span class="e">✅</span><span class="t"><b>Weekly audit</b><span>' + (checked == null ? '…' : checked + ' of ' + D.locations.length + ' checked this week') + '</span>' +
     (checked == null ? '' : '<i class="bar"><i style="width:' + Math.round(100 * checked / Math.max(1, D.locations.length)) + '%"></i></i>') + '</span><span class="n">›</span></button>' +
-    '</div><div class="sect"><span>Your lab</span><span>tap an area</span></div><div class="map" id="hm">' + mapSvg() + '</div>' +
+    '</div>' +
     '<div class="sect"><span>Recently changed</span></div><div id="recent">' + recent() + '</div></div>');
-  bindMap($('hm'));
+  if (!localStorage.getItem('labGuide') && !document.getElementById('sheet')) setTimeout(guide, 400);
   const q = $('q');
   q.oninput = debounce(() => { lastQuery = q.value; quick(q.value); }, 200);
   $('askForm').onsubmit = e => { e.preventDefault(); submit(q.value); q.blur(); };
@@ -106,6 +106,18 @@ function answer(r) {
 
 act('example', d => { lastQuery = d.q; if ($('q')) $('q').value = d.q; quick(d.q); askAI(d.q); });
 act('ask', () => askAI($('q').value));
+act('mapPop', () => { sheet('<h3>Lab map</h3><p class="muted small" style="margin-top:0">Tap an area to see its drawers and shelves.</p><div class="map" id="mp">' + mapSvg() + '</div><div class="legend"><span><i style="background:#16a34a"></i>Drawer has items</span><span><i style="background:#cbd5e1"></i>Empty</span></div><div class="gap8"></div><button class="sec full" data-go="#/places/list">🗂 See them as a list</button>'); bindMap($('mp')); });
+/* First visit: what the app does, in three steps. */
+function guide(force) {
+  if (!force && (document.getElementById('sheet') || (location.hash || '#/') !== '#/')) return;
+  sheet('<h3>Welcome to Lab Inventory</h3><div class="guide">' +
+    '<div><span class="gi dark">⌗</span><p><b>Scan</b> (middle button)<br><span class="muted">Point at a drawer label to open it, a barcode to find the product, or tap the shutter to ask the AI what something is.</span></p></div>' +
+    '<div><span class="gi green">＋</span><p><b>Add</b><br><span class="muted">New delivery? Photo each item and it goes into the inventory and its sheets.</span></p></div>' +
+    '<div><span class="gi">🔎</span><p><b>Find</b><br><span class="muted">Type or say what you need, like “pink needles”. It shows the drawer.</span></p></div>' +
+    '</div><button class="full" data-act="guideOk">Got it</button>');
+}
+act('guideOk', () => { localStorage.setItem('labGuide', '1'); closeSheet(); });
+act('guideShow', () => guide(true));
 act('voice', (d, el) => {
   const r = new SR(); r.lang = navigator.language || 'en-US'; r.interimResults = true; r.maxAlternatives = 1;
   el.classList.add('on'); if ($('q')) $('q').placeholder = 'Listening… say what you need';

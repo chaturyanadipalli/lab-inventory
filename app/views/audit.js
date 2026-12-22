@@ -15,7 +15,7 @@ function nextUnchecked(after) {
 }
 
 function audit() {
-  frame('audit', 'Weekly audit', 0);
+  frame('more', 'Weekly audit', 0);
   if (!D.audit) return main('<div class="busy inline"><div class="spin"></div>Loading…</div>');
   const L = D.locations, done = L.filter(l => checkedThisWeek(l.id)), todo = L.filter(l => !checkedThisWeek(l.id));
   const pct = L.length ? Math.round(done.length * 100 / L.length) : 0;
@@ -40,7 +40,7 @@ act('auditScan', () => scanLabel(id => go('#/audit/' + id)));
 
 function auditLoc(id) {
   const l = loc(id); if (!l) return go('#/audit', true);
-  frame('audit', 'Check ' + shortN(l), 1);
+  frame('more', 'Check ' + shortN(l), 1);
   const its = itemsIn(id), x = D.audit && D.audit.last[id], ph = locPhoto(l, 1200);
   let h = (ph ? '<img class="hero-photo" src="' + esc(ph) + '" data-act="view" data-src="' + esc(ph) + '" alt="">' : '') +
     '<div class="hint" style="margin-top:0">Open it and look inside. Fix any count that is wrong, tap <b>Not here</b> for anything missing, then confirm.' +
@@ -72,7 +72,7 @@ act('audConfirm', d => {
     toast(n ? '✏️ Saved ' + plural(n, 'fix', 'fixes') : '✅ Checked');
     const nx = nextUnchecked(id);
     if (!nx) return go('#/audit', true);
-    frame('audit', 'Weekly audit', 1);
+    frame('more', 'Weekly audit', 1);
     main('<div class="card center pad"><div style="font-size:44px">✅</div><h2>Saved</h2><p>Next up: <b>' + esc(shortN(nx)) + '</b><br><span class="muted">' + esc(nx.area) + '</span></p>' +
       '<button class="green full" data-go="#/audit/' + esc(nx.id) + '">▶ Check ' + esc(shortN(nx)) + '</button><div class="gap8"></div>' +
       '<button class="sec full" data-act="auditScan">📷 Scan a different label</button><div class="gap8"></div><button class="sec full" data-go="#/audit">See the list</button></div>');

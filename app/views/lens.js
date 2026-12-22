@@ -15,6 +15,11 @@ export function lensFlow(o) {
   if (!D.aiEnabled) { if (o.mode === 'add') return startAdd({ locId: o.locId }); return toast('Turn on AI first (setup step 5) to use the lens'); }
   takePhoto('Fill the frame with it. For labels, get close and hold still.').then(prepPhoto).then(p => run(o, p)).catch(fail);
 }
+/** The lens on a photo that was already taken (the Scan button's shutter). */
+export function lensOnFile(o, file) {
+  if (!D.aiEnabled) return toast('Turn on AI first (setup step 5) to use the lens');
+  prepPhoto(file).then(p => run(o, p)).catch(fail);
+}
 function run(o, p, extra) {
   busy(true, extra ? 'Reading the close-up…' : 'Identifying and counting… (usually 10–40 s)');
   const t0 = Date.now(), imgs = [img64(p.full)];
