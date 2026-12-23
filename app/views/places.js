@@ -1,7 +1,7 @@
 /* Places: the lab map (drawn from the lab photos; layout approximate), each area drawn as the real furniture, and a plain list. */
 import { $, $$, esc, num, labelOf, areaShort, icon } from '../util.js';
 import { D, itemsIn } from '../store.js';
-import { route, frame, main, act, go } from '../ui.js';
+import { route, frame, main, act, go, sheet } from '../ui.js';
 import { scanLabel } from '../camera.js';
 import { locCard, areaColor } from './parts.js';
 import { newLocation } from './picker.js';
@@ -76,8 +76,8 @@ export function mapSvg(lit) {
     '<polyline points="' + pts([P(262, 0, 60), P(280, 0, 64)]) + '" stroke="#d9534f" stroke-width="1" fill="none"/>';
 
   const parts = [], labels = [];
-  const add = (k, area, html) => parts.push({ k, html: area ? '<g class="blk' + (area === lit ? ' lit' : '') + '" data-a="' + esc(area) + '" role="button" tabindex="0" aria-label="' + esc(area) + '">' + html + '</g>' : html });
-  const label = (area, html) => labels.push('<g class="blk" data-a="' + esc(area) + '">' + html + '</g>');
+  const add = (k, area, html, sec) => parts.push({ k, html: area ? '<g class="blk' + (area === lit ? ' lit' : '') + '" data-a="' + esc(area) + '"' + (sec ? ' data-s="' + sec + '"' : '') + ' role="button" tabindex="0" aria-label="' + esc(area) + '">' + html + '</g>' : html });
+  const label = (area, html, sec) => labels.push('<g class="blk" data-a="' + esc(area) + '"' + (sec ? ' data-s="' + sec + '"' : '') + '>' + html + '</g>');
   const shelves = D.locations.filter(l => l.area === 'Shelves');
   const shelfFull = (a, b) => { const r = shelves.filter(l => { const n = Number(num(l)); return n >= a && n <= b; }); return [r.length, r.filter(l => itemsIn(l.id).length).length]; };
 
@@ -92,15 +92,15 @@ export function mapSvg(lit) {
         h += poly([P(xo, y0, BH), P(xo + 10, y0, BH), P(xo + 10, y0 + ch - 1.5, BH), P(xo, y0 + ch - 1.5, BH)], full ? '#16a34a' : '#c3ccd4', ' opacity=".9"');
       });
       if (side === 'L') for (let k = 1; k < 6; k++) { const yy = RUN0 + k * (RUN1 - RUN0) / 6; h += '<polyline points="' + pts([P(x + BENCH, yy, 4), P(x + BENCH, yy, BH - 4)]) + '" stroke="#a98250" stroke-width=".7" fill="none"/>'; }
-      add(x + RUN0 + (BENCH + RUN1 - RUN0) / 2, B.a, h);
+      add(x + RUN0 + (BENCH + RUN1 - RUN0) / 2, B.a, h, side);
       /* wooden shelves above the bench, against the wall or back-to-back between the bays */
       const sx = side === 'L' ? x : x + BENCH - 20;
       let s = '';
       [62, 84, 106].forEach(zz => { s += box(sx, RUN0, 20, RUN1 - RUN0, zz, '#d8b27a', zz - 3); });
       [RUN0, (RUN0 + RUN1) / 2, RUN1 - 3].forEach(yy => { s += box(sx + (side === 'L' ? 0 : 17), yy, 3, 3, 106, '#9aa1a8', BH); });
-      add(x + RUN0 + (BENCH + RUN1 - RUN0) / 2 + 1, 'Shelves', s);
+      add(x + RUN0 + (BENCH + RUN1 - RUN0) / 2 + 1, 'Shelves', s, sh[0] + '-' + sh[1]);
       const [tot, full] = shelfFull(sh[0], sh[1]);
-      label('Shelves', pill(sx + 10, side === 'L' ? RUN0 + 14 : (RUN0 + RUN1) / 2, 112, 'Shelves ' + sh[0] + '–' + sh[1], tot ? full + ' of ' + tot + ' in use' : ''));
+      label('Shelves', pill(sx + 10, side === 'L' ? RUN0 + 14 : (RUN0 + RUN1) / 2, 112, 'Shelves ' + sh[0] + '–' + sh[1], tot ? full + ' of ' + tot + ' in use' : ''), sh[0] + '-' + sh[1]);
     });
     /* desk at the far end + chairs */
     let d = box(B.x + BENCH + 4, 6, BW - 2 * BENCH - 8, 26, 30, '#eceeed') + box(B.x + BENCH + 30, 8, 18, 3, 52, '#2b2f33', 32);
@@ -135,10 +135,30 @@ export function mapSvg(lit) {
 }
 export function bindMap(root) {
   $$('.blk', root).forEach(b => {
-    const open = () => go(areaHash(b.getAttribute('data-a')));
+    const open = () => sectionSheet(b.getAttribute('data-a'), b.getAttribute('data-s') || '');
     b.addEventListener('click', open);
     b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') open(); });
   });
+}
+/* Tapping the map: a pop-up with every drawer/shelf in the part you touched and what is inside. Tap one to open it. */
+export function sectionSheet(area, sec) {
+  let ls = D.locations.filter(l => l.area === area), title = areaShort(area), sub = '';
+  if (area === 'Shelves' && /^\d+-\d+$/.test(sec)) {
+    const [lo, hi] = sec.split('-').map(Number);
+    ls = ls.filter(l => { const n = Number(num(l)); return n >= lo && n <= hi; }).sort((x, y) => Number(num(x)) - Number(num(y)));
+    title = 'Shelves ' + lo + '–' + hi;
+  } else if (sec === 'L' || sec === 'R') {
+    ls = ls.filter(l => sideOf(l) === sec);
+    sub = (sec === 'R' ? 'Right' : 'Left') + ' side, looking toward the ' + (area === 'Lab Aisle 1' ? 'window' : 'whiteboard');
+  }
+  const used = ls.filter(l => itemsIn(l.id).length).length;
+  sheet('<h3 style="margin-bottom:2px">' + esc(title) + '</h3><p class="muted small" style="margin:0 0 10px">' + (sub ? esc(sub) + ' · ' : '') + ls.length + ' spots · ' + used + ' with items. Tap one to open it.</p>' +
+    '<div class="secgrid">' + (ls.map(l => {
+      const its = itemsIn(l.id);
+      return '<button class="sec1' + (its.length ? ' full' : '') + '" data-go="#/loc/' + esc(l.id) + '"><b>' + esc(num(l) || l.name) + '</b><span class="nm">' + esc(labelOf(l) || '') + '</span>' +
+        '<span class="in">' + (its.length ? its.slice(0, 3).map(i => esc(i.item) + (i.qty !== '' && i.qty != null ? ' (' + esc(i.qty) + ')' : '')).join('<br>') + (its.length > 3 ? '<br>+' + (its.length - 3) + ' more' : '') : 'Empty') + '</span></button>';
+    }).join('') || '<p class="muted">Nothing here yet.</p>') + '</div>' +
+    '<div class="gap8"></div><button class="sec full" data-go="' + esc(areaHash(area)) + '">See all of ' + esc(areaShort(area)) + '</button>');
 }
 
 function places() {
