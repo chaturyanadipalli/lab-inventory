@@ -174,7 +174,10 @@ a { color:var(--b); }
 .map svg { width:100%; height:auto; display:block; }
 .blk { cursor:pointer; } .blk text { font:600 11px system-ui,sans-serif; fill:#0f172a; pointer-events:none; }
 .blk .sub { font-weight:400; fill:#64748b; font-size:9.5px; }
-.blk.lit rect.body { stroke:var(--hi); stroke-width:3; }
+.blk.lit rect.body, .blk.lit polygon.body { stroke:var(--hi); stroke-width:2.2; }
+.blk:hover polygon.body, .blk:focus polygon.body { filter:brightness(1.06); } .blk:active { opacity:.85; }
+.map { background:linear-gradient(160deg,#0f3b47,#14535c 60%,#1b6a70); border:0; }
+.pill3 text { font:700 10.5px system-ui,sans-serif; fill:#0f172a; } .pill3 .sub { font-weight:500; fill:#64748b; font-size:9px; }
 .pulse { fill:var(--hi); transform-box:fill-box; transform-origin:center; animation:pl 1.4s ease-out infinite; }
 @keyframes pl { 0% { opacity:.9; transform:scale(.6); } 100% { opacity:0; transform:scale(2.4); } }
 /* aisle bench */

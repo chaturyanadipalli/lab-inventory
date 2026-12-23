@@ -18,33 +18,96 @@ const AREAS = [
 const zone = a => AREAS.find(z => z.a === a) || { a, k: 'wall' };
 const areaHash = a => '#/area/' + encodeURIComponent(a);
 
+/* The lab as a little 3D room (isometric), drawn in code so it stays sharp and fast. Each area is tappable;
+   drawer tops show which drawers have items (green handle) and which are empty (grey). */
+const C30 = 0.866, S30 = 0.5, RW = 360, RD = 330, WALL = 96;
+const P = (x, y, z) => [(x - y) * C30 + RD * C30 + 14, (x + y) * S30 - (z || 0) + WALL + 26];
+const pts = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+const poly = (a, fill, extra) => '<polygon points="' + pts(a) + '" fill="' + fill + '"' + (extra || '') + '/>';
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k)));
+  return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(f).map(v => v.toString(16).padStart(2, '0')).join('');
+}
+/* a box standing on the floor: top + the two faces the viewer sees */
+function box(x, y, w, d, h, c, edge) {
+  const st = ' stroke="' + (edge || shade(c, 0.72)) + '" stroke-width=".7" stroke-linejoin="round"';
+  return poly([P(x, y + d, 0), P(x + w, y + d, 0), P(x + w, y + d, h), P(x, y + d, h)], shade(c, 0.86), st + ' class="body"') +
+    poly([P(x + w, y, 0), P(x + w, y + d, 0), P(x + w, y + d, h), P(x + w, y, h)], shade(c, 0.74), st + ' class="body"') +
+    poly([P(x, y, h), P(x + w, y, h), P(x + w, y + d, h), P(x, y + d, h)], c, st + ' class="body"');
+}
+const shadow = (x, y, w, d) => poly([P(x + 4, y + 4, 0), P(x + w + 8, y + 4, 0), P(x + w + 8, y + d + 8, 0), P(x + 4, y + d + 8, 0)], 'rgba(15,40,50,.16)');
+function pill(x, y, z, title, sub) {
+  const [cx, cy] = P(x, y, z), w = Math.max(title.length * 6.4, sub ? sub.length * 5.2 : 0) + 16, h = sub ? 30 : 19;
+  return '<g class="pill3"><rect x="' + (cx - w / 2) + '" y="' + (cy - h) + '" width="' + w + '" height="' + h + '" rx="8" fill="#fff" opacity=".95" stroke="#cbd5e1" stroke-width=".6"/>' +
+    '<text x="' + cx + '" y="' + (cy - h + 13) + '" text-anchor="middle">' + esc(title) + '</text>' + (sub ? '<text class="sub" x="' + cx + '" y="' + (cy - 5) + '" text-anchor="middle">' + esc(sub) + '</text>' : '') + '</g>';
+}
+
 export function mapSvg(lit) {
-  const t = (x, y, s, cls, at) => '<text' + (cls ? ' class="' + cls + '"' : '') + ' x="' + x + '" y="' + y + '"' + (at ? ' ' + at : '') + '>' + s + '</text>';
-  let g = '<svg viewBox="0 0 360 330" role="img" aria-label="Lab floor plan"><rect x="4" y="4" width="352" height="322" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>' +
-    '<rect x="110" y="2" width="140" height="8" rx="3" fill="#bae6fd" stroke="#7dd3fc"/><text x="180" y="24" text-anchor="middle" font-size="9" fill="#64748b">window · whiteboard</text>' +
-    '<text x="180" y="150" text-anchor="middle" font-size="10" fill="#cbd5e1" letter-spacing="2">WALKWAY</text><rect x="206" y="322" width="38" height="6" fill="#f8fafc"/><text x="225" y="285" text-anchor="middle" font-size="8.5" fill="#94a3b8">door</text>';
+  const top = P(0, 0, WALL), W = Math.ceil(P(RW, 0, 0)[0] + 16), H = Math.ceil(P(RW, RD, 0)[1] + 24);
+  let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Lab floor plan, 3D view"><defs>' +
+    '<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8f5ee"/><stop offset="1" stop-color="#ece6da"/></linearGradient>' +
+    '<linearGradient id="fl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fa8a8"/><stop offset="1" stop-color="#3f8a8e"/></linearGradient></defs>';
+  /* base slab + floor tiles */
+  const T = 14;
+  g += poly([P(0, RD, 0), P(RW, RD, 0), P(RW, RD, -T), P(0, RD, -T)], '#1f5f66') + poly([P(RW, 0, 0), P(RW, RD, 0), P(RW, RD, -T), P(RW, 0, -T)], '#174c53');
+  g += poly([P(0, 0, 0), P(RW, 0, 0), P(RW, RD, 0), P(0, RD, 0)], 'url(#fl)');
+  for (let x = 30; x < RW; x += 30) g += '<line x1="' + P(x, 0)[0] + '" y1="' + P(x, 0)[1] + '" x2="' + P(x, RD)[0] + '" y2="' + P(x, RD)[1] + '" stroke="#8cc4c2" stroke-width=".5" opacity=".7"/>';
+  for (let y = 30; y < RD; y += 30) g += '<line x1="' + P(0, y)[0] + '" y1="' + P(0, y)[1] + '" x2="' + P(RW, y)[0] + '" y2="' + P(RW, y)[1] + '" stroke="#8cc4c2" stroke-width=".5" opacity=".7"/>';
+  /* back walls: cream above, teal tiles below, with the window/whiteboard and a clock */
+  g += poly([P(0, 0, 0), P(0, RD, 0), P(0, RD, WALL), P(0, 0, WALL)], 'url(#wl)', ' stroke="#cfc6b4" stroke-width=".8"') +
+    poly([P(0, 0, 0), P(RW, 0, 0), P(RW, 0, WALL), P(0, 0, WALL)], 'url(#wl)', ' stroke="#cfc6b4" stroke-width=".8"');
+  g += poly([P(0, 0, 0), P(0, RD, 0), P(0, RD, 34), P(0, 0, 34)], '#7fb9b6', ' opacity=".55"') + poly([P(0, 0, 0), P(RW, 0, 0), P(RW, 0, 34), P(0, 0, 34)], '#7fb9b6', ' opacity=".55"');
+  g += poly([P(0, 0, WALL), P(RW, 0, WALL), P(RW, 0, WALL + 5), P(0, 0, WALL + 5)], '#2f6f74') + poly([P(0, 0, WALL), P(0, RD, WALL), P(0, RD, WALL + 5), P(0, 0, WALL + 5)], '#3a7f84');
+  g += poly([P(110, 0, 52), P(250, 0, 52), P(250, 0, 84), P(110, 0, 84)], '#bfe6f5', ' stroke="#2f6f74" stroke-width="2"') +
+    '<text x="' + P(180, 0, 66)[0] + '" y="' + P(180, 0, 66)[1] + '" text-anchor="middle" font-size="8" fill="#476" transform="rotate(30 ' + P(180, 0, 66)[0] + ' ' + P(180, 0, 66)[1] + ')">window · whiteboard</text>';
+  const ck = P(300, 0, 76); g += '<ellipse cx="' + ck[0] + '" cy="' + ck[1] + '" rx="7" ry="8" fill="#fff" stroke="#2f6f74" stroke-width="2.5" transform="skewY(30)" transform-origin="' + ck[0] + ' ' + ck[1] + '"/>';
+  /* door gap on the front edge */
+  g += poly([P(206, RD, 0), P(244, RD, 0), P(244, RD, -T), P(206, RD, -T)], '#e8f4f3');
+  const dt = P(225, RD + 8, 0); g += '<text x="' + dt[0] + '" y="' + (dt[1] + 4) + '" text-anchor="middle" font-size="8.5" fill="#cde">door</text>';
+
+  /* furniture, back to front */
+  const parts = [], labels = [];
   AREAS.forEach(z => {
     const ls = D.locations.filter(l => l.area === z.a), n = ls.length, isLit = z.a === lit;
-    g += '<g class="blk' + (isLit ? ' lit' : '') + '" data-a="' + esc(z.a) + '" role="button" tabindex="0" aria-label="' + esc(z.a) + '">';
     z.r.forEach((rc, ri) => {
-      const [x, y, w, h] = rc;
-      g += '<rect class="body" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="' + z.c + '" stroke="#94a3b8"/>';
+      const [x, y, w, d] = rc;
+      let h = '', lab = '';
       if (z.k === 'cab') {
-        const m = Math.min(n, 24), rows = Math.max(1, Math.ceil(m / 2)), dh = (h - 8) / rows;
-        for (let i = 0; i < m; i++) { const cx = x + 4 + (i % 2) * (w / 2 - 2), cy = y + 4 + Math.floor(i / 2) * dh; g += '<rect x="' + cx + '" y="' + cy + '" width="' + (w / 2 - 6) + '" height="' + (dh - 2) + '" rx="1.5" fill="#e3c28f" stroke="#c49a64" stroke-width=".6"/><rect x="' + (cx + w / 4 - 4) + '" y="' + (cy + 2) + '" width="3" height="4" fill="' + (itemsIn(ls[i].id).length ? '#16a34a' : '#cbd5e1') + '"/>'; }
-        g += '<rect x="' + (x + 6) + '" y="' + (y + h / 2 - 22) + '" width="' + (w - 12) + '" height="40" rx="6" fill="#fff" opacity=".93"/>' + t(x + w / 2, y + h / 2 - 6, esc(areaShort(z.a)), '', 'text-anchor="middle"') + t(x + w / 2, y + h / 2 + 9, n + ' drawers', 'sub', 'text-anchor="middle"');
+        h += shadow(x, y, w, d) + box(x, y, w, d, 46, '#e2c08c');
+        const m = Math.min(n, 24), rows = Math.max(1, Math.ceil(m / 2)), cw = (w - 8) / 2, ch = (d - 6) / rows;
+        for (let i = 0; i < m; i++) {
+          const x0 = x + 3 + (i % 2) * (cw + 2), y0 = y + 3 + Math.floor(i / 2) * ch, full = itemsIn(ls[i].id).length;
+          h += poly([P(x0, y0, 46), P(x0 + cw, y0, 46), P(x0 + cw, y0 + ch - 1.5, 46), P(x0, y0 + ch - 1.5, 46)], full ? '#efd3a4' : '#f4e7cf', ' stroke="#c49a64" stroke-width=".5"');
+          const c = P(x0 + cw / 2, y0 + ch / 2, 46); h += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="1.9" fill="' + (full ? '#16a34a' : '#b8c2cc') + '"/>';
+        }
+        for (let k = 1; k < 4; k++) { const zz = 46 * k / 4; h += '<polyline points="' + pts([P(x + w, y + 2, zz), P(x + w, y + d - 2, zz)]) + '" stroke="#b08850" stroke-width=".6" fill="none"/>'; }
+        lab = pill(x + w / 2, y + d * 0.35, 70, areaShort(z.a), n + ' drawers');
       } else if (z.k === 'units') {
-        for (let j = 1; j < 6; j++) g += '<line x1="' + x + '" x2="' + (x + w) + '" y1="' + (y + j * h / 6) + '" y2="' + (y + j * h / 6) + '" stroke="#d4ae78" stroke-width="2"/>';
-        g += t(x + w / 2 + 3, y + h / 2, ri ? 'Shelves 19–36' : 'Shelves 1–18', 'sub', 'text-anchor="middle" transform="rotate(-90 ' + (x + w / 2 + 3) + ' ' + (y + h / 2) + ')" style="font-weight:600;fill:#334155"');
+        h += shadow(x, y, w, d) + box(x, y, w, d, 84, '#dfe7ee');
+        for (let j = 1; j < 6; j++) { const zz = 84 * j / 6; h += '<polyline points="' + pts([P(x + w, y + 1, zz), P(x + w, y + d - 1, zz)]) + '" stroke="#c9a06a" stroke-width="1.6" fill="none"/>'; }
+        lab = pill(x + w / 2, y + d * 0.85, 100, ri ? 'Shelves 19–36' : 'Shelves 1–18');
+      } else if (z.k === 'bsc') {
+        h += shadow(x, y, w, d) + box(x, y, w, d, 58, '#e6edf8');
+        h += poly([P(x + 6, y + d, 30), P(x + w - 6, y + d, 30), P(x + w - 6, y + d, 52), P(x + 6, y + d, 52)], '#bfe0f2', ' opacity=".9" stroke="#8fb8cf" stroke-width=".6"');
+        lab = pill(x + w / 2, y + d / 2, 84, z.a, n + ' spots');
       } else {
-        if (z.k === 'bsc') g += '<rect x="' + (x + 8) + '" y="' + (y + h - 18) + '" width="' + (w - 16) + '" height="10" rx="2" fill="#cbd5e1"/>';
-        g += t(x + 8, y + 17, esc(z.a === 'Other spots' ? 'Other' : z.a)) + (h > 30 ? t(x + 8, y + 31, n + ' spots', 'sub') : '');
+        const hh = z.a === 'Other spots' ? 22 : 52, col = z.a === 'Other spots' ? '#f6e6c8' : '#e9cf9e';
+        h += shadow(x, y, w, d) + box(x, y, w, d, hh, col);
+        if (hh > 30) for (let j = 1; j < 4; j++) { const zz = hh * j / 4; h += '<polyline points="' + pts([P(x + 2, y + d, zz), P(x + w - 2, y + d, zz)]) + '" stroke="#b9925a" stroke-width="1.2" fill="none"/>'; }
+        lab = pill(x + w / 2, y + d / 2, hh + 26, z.a === 'Other spots' ? 'Other' : z.a, n + ' spots');
       }
+      if (isLit && !ri) { const f = P(x + w / 2, y + d / 2, 120); h += '<circle class="pulse" cx="' + f[0] + '" cy="' + f[1] + '" r="9"/><circle cx="' + f[0] + '" cy="' + f[1] + '" r="6" fill="#f59e0b" stroke="#fff" stroke-width="2"/>'; }
+      labels.push('<g class="blk" data-a="' + esc(z.a) + '">' + lab + '</g>');
+      parts.push({ k: x + y + (w + d) / 2, html: '<g class="blk' + (isLit ? ' lit' : '') + '" data-a="' + esc(z.a) + '" role="button" tabindex="0" aria-label="' + esc(z.a) + '">' + h + '</g>' });
     });
-    if (isLit) { const f = z.r[0]; g += '<circle class="pulse" cx="' + (f[0] + f[2] / 2) + '" cy="' + (f[1] + 12) + '" r="9"/><circle cx="' + (f[0] + f[2] / 2) + '" cy="' + (f[1] + 12) + '" r="6" fill="#f59e0b" stroke="#fff" stroke-width="2"/>'; }
-    g += '</g>';
   });
-  return g + '</svg>';
+  /* a stool and a plant, for scale */
+  const st = P(180, 200, 0), stt = P(180, 200, 26);
+  parts.push({ k: 380, html: '<g opacity=".95"><line x1="' + st[0] + '" y1="' + st[1] + '" x2="' + stt[0] + '" y2="' + stt[1] + '" stroke="#e5e7eb" stroke-width="2.5"/><ellipse cx="' + st[0] + '" cy="' + st[1] + '" rx="9" ry="4.5" fill="none" stroke="#e5e7eb" stroke-width="1.5"/><ellipse cx="' + stt[0] + '" cy="' + stt[1] + '" rx="10" ry="5" fill="#e8a1a6" stroke="#c97c82" stroke-width=".8"/></g>' });
+  const pp = P(345, 18, 0);
+  parts.push({ k: 363, html: '<g><path d="M' + (pp[0] - 6) + ' ' + (pp[1] - 12) + ' h12 l-2 12 h-8 z" fill="#c97c82"/><path d="M' + pp[0] + ' ' + (pp[1] - 12) + ' q-12 -14 -8 -26 q6 10 8 26 q2 -20 10 -24 q0 14 -10 24" fill="#7cc26d"/></g>' });
+  parts.sort((a, b) => a.k - b.k).forEach(p => { g += p.html; });
+  return g + labels.join('') + '</svg>';
 }
 export function bindMap(root) {
   $$('.blk', root).forEach(b => {
