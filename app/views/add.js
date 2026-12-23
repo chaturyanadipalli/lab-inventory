@@ -92,8 +92,11 @@ act('readLabel', () => {
   }).catch(fail);
 });
 
-function addScanBarcode() {
-  scanBarcode(b => {
+function addScanBarcode() { scanBarcode(onBarcode); }
+/** The add form, filled in from a scanned product barcode (also used by the Scan button). */
+export function addWithBarcode(b) { startAdd({}); setTimeout(() => onBarcode(b), 60); }
+function onBarcode(b) {
+  {
     ADD.barcode = b;
     fill('fCat', b.cat); fill('fLot', b.lot); fill('fExp', b.exp);
     const got = [b.cat && 'catalog #', b.lot && 'lot #', b.exp && 'expiry'].filter(Boolean);
@@ -109,7 +112,7 @@ function addScanBarcode() {
       } else h = '<div class="hint">🆕 New barcode' + (got.length ? ' (' + got.join(', ') + ' filled in)' : '') + '. Fill in the rest once and next time this barcode fills everything in by itself.</div>';
       if ($('bcInfo')) $('bcInfo').innerHTML = h;
     }).catch(() => { if ($('bcInfo')) $('bcInfo').innerHTML = '<div class="hint">Barcode read' + (got.length ? ': filled in ' + got.join(', ') : '') + '.</div>'; });
-  });
+  }
 }
 act('addScanBarcode', addScanBarcode);
 

@@ -1,6 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><title>Lab Inventory</title>
-<script>
-// A printed label address like /K7Q that the host doesn't know: open the app with that code.
-var m = location.pathname.match(/^(.*\/)([A-Za-z0-9]{3})\/?$/);
-location.replace(m ? m[1] + '?c=' + m[2].toUpperCase() : location.pathname.replace(/[^\/]*$/, ''));
-</script>

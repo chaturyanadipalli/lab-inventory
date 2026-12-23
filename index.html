@@ -22,15 +22,14 @@
 <header>
   <button class="iconbtn hide" id="backBtn" aria-label="Back">‹</button>
   <h1 id="title">Lab Inventory</h1>
-  <button class="iconbtn" id="scanBtn" aria-label="Scan a drawer label" style="font-size:19px">📷</button>
 </header>
 <div id="sync" class="netbar" role="status" hidden></div>
 <main id="main"><div class="busy boot"><div class="spin"></div>Opening the inventory…</div></main>
 <nav id="nav" aria-label="Main">
   <button data-n="home" data-go="#/"><span class="i">🔎</span>Find</button>
   <button data-n="places" data-go="#/places"><span class="i">🗺</span>Places</button>
-  <button data-n="add" class="add" data-go="#/add"><span class="i">＋</span>Add</button>
-  <button data-n="audit" data-go="#/audit"><span class="i">✅</span>Audit</button>
+  <button data-n="scan" class="add" data-act="scanAny" aria-label="Scan a label, a barcode, or anything"><span class="i">⌗</span>Scan</button>
+  <button data-n="add" data-go="#/add"><span class="i">＋</span>Add</button>
   <button data-n="more" data-go="#/more"><span class="i">☰</span>More<span class="badge hide" id="inboxBadge"></span></button>
 </nav>
 <noscript>Lab Inventory needs JavaScript turned on.</noscript>

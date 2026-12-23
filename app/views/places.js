@@ -24,14 +24,14 @@ export function mapSvg(lit) {
     '<rect x="110" y="2" width="140" height="8" rx="3" fill="#bae6fd" stroke="#7dd3fc"/><text x="180" y="24" text-anchor="middle" font-size="9" fill="#64748b">window · whiteboard</text>' +
     '<text x="180" y="150" text-anchor="middle" font-size="10" fill="#cbd5e1" letter-spacing="2">WALKWAY</text><rect x="206" y="322" width="38" height="6" fill="#f8fafc"/><text x="225" y="285" text-anchor="middle" font-size="8.5" fill="#94a3b8">door</text>';
   AREAS.forEach(z => {
-    const n = D.locations.filter(l => l.area === z.a).length, isLit = z.a === lit;
+    const ls = D.locations.filter(l => l.area === z.a), n = ls.length, isLit = z.a === lit;
     g += '<g class="blk' + (isLit ? ' lit' : '') + '" data-a="' + esc(z.a) + '" role="button" tabindex="0" aria-label="' + esc(z.a) + '">';
     z.r.forEach((rc, ri) => {
       const [x, y, w, h] = rc;
       g += '<rect class="body" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="' + z.c + '" stroke="#94a3b8"/>';
       if (z.k === 'cab') {
         const m = Math.min(n, 24), rows = Math.max(1, Math.ceil(m / 2)), dh = (h - 8) / rows;
-        for (let i = 0; i < m; i++) { const cx = x + 4 + (i % 2) * (w / 2 - 2), cy = y + 4 + Math.floor(i / 2) * dh; g += '<rect x="' + cx + '" y="' + cy + '" width="' + (w / 2 - 6) + '" height="' + (dh - 2) + '" rx="1.5" fill="#e3c28f" stroke="#c49a64" stroke-width=".6"/><rect x="' + (cx + w / 4 - 4) + '" y="' + (cy + 2) + '" width="3" height="4" fill="' + z.tag + '"/>'; }
+        for (let i = 0; i < m; i++) { const cx = x + 4 + (i % 2) * (w / 2 - 2), cy = y + 4 + Math.floor(i / 2) * dh; g += '<rect x="' + cx + '" y="' + cy + '" width="' + (w / 2 - 6) + '" height="' + (dh - 2) + '" rx="1.5" fill="#e3c28f" stroke="#c49a64" stroke-width=".6"/><rect x="' + (cx + w / 4 - 4) + '" y="' + (cy + 2) + '" width="3" height="4" fill="' + (itemsIn(ls[i].id).length ? '#16a34a' : '#cbd5e1') + '"/>'; }
         g += '<rect x="' + (x + 6) + '" y="' + (y + h / 2 - 22) + '" width="' + (w - 12) + '" height="40" rx="6" fill="#fff" opacity=".93"/>' + t(x + w / 2, y + h / 2 - 6, esc(areaShort(z.a)), '', 'text-anchor="middle"') + t(x + w / 2, y + h / 2 + 9, n + ' drawers', 'sub', 'text-anchor="middle"');
       } else if (z.k === 'units') {
         for (let j = 1; j < 6; j++) g += '<line x1="' + x + '" x2="' + (x + w) + '" y1="' + (y + j * h / 6) + '" y2="' + (y + j * h / 6) + '" stroke="#d4ae78" stroke-width="2"/>';
@@ -120,7 +120,7 @@ function area(a, litId) {
 
 act('tab', d => { localStorage.setItem('labTab', d.t); list(); });
 act('newLoc', () => newLocation(id => go('#/loc/' + id)));
-act('scan', () => scanLabel(id => go('#/loc/' + id)));
+act('scan', () => import('./scanner.js').then(m => m.openScanner()));
 
 route('/places', places, { live: true });
 route('/places/list', list, { live: true, depth: 1 });

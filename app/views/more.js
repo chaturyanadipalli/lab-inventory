@@ -21,6 +21,8 @@ function more() {
     row('🔠', 'Bigger text: ' + (document.documentElement.classList.contains('big') ? 'on' : 'off'), 'Easier to read on the bench and in the cold room', 'data-act="bigText"') +
     row('🔒', 'Lab PIN', pin.get() ? 'Saved on this phone' : 'Only needed if the lab turned it on', 'data-act="pinSet"') +
     (D.aiEnabled ? row('✨', 'AI use', '<span id="aiUse">…</span>', 'data-act="aiUse"') : '') +
+    row('✅', 'Weekly audit', 'Check each drawer and shelf once a week', 'data-go="#/audit"') +
+    row('👋', 'Quick tour', 'Scan, Add, Find in three steps', 'data-act="guideShow"') +
     row('❔', 'How it works', 'Who enters what, and where it goes', 'data-go="#/help"') +
     '</div>');
   if (D.aiEnabled) call('api_aiUsage').then(u => { if ($('aiUse')) $('aiUse').textContent = u.today + ' of ' + u.cap + ' photos today · ' + u.month + ' this month'; })

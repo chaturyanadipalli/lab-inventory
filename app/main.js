@@ -12,6 +12,7 @@ import './views/add.js';
 import './views/audit.js';
 import './views/more.js';
 import './views/scan.js';
+import './views/scanner.js';
 
 /* Where to start: a printed label (lab.m8.ink/K7Q, ?c=K7Q, ?loc=D-A1-A), an old link (?inbox=1, ?audit=1), or the last hash. */
 function startHash() {
@@ -69,7 +70,7 @@ async function boot() {
   whoLabel();
   $('backBtn').onclick = back;
   if ($('whoBtn')) $('whoBtn').onclick = () => askName();
-  $('scanBtn').onclick = () => scanLabel(id => go('#/loc/' + id));
+  if ($('scanBtn')) $('scanBtn').onclick = () => scanLabel(id => go('#/loc/' + id));
   window.addEventListener('hashchange', () => { stopScan(); show(); });
   store.onStatus(paintStatus);
   store.onData(() => { paintStatus(store.status); redraw(); });
