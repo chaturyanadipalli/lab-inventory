@@ -363,3 +363,11 @@ html.big nav button { font-size:12.5px; }
 .placerow { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
 .dlist { display:grid; grid-template-columns:auto 1fr; gap:3px 10px; font-size:13px; margin:10px 0 0; background:#f8fafc; border-radius:12px; padding:10px 12px; }
 .dlist dt { color:var(--mut); } .dlist dd { margin:0; font-weight:600; word-break:break-word; }
+
+/* put it away: label, stick, scan */
+.steps { display: grid; gap: 12px; margin: 4px 0 16px; }
+.step { display: flex; gap: 12px; align-items: flex-start; }
+.step .sn { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent, #0f766e); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.step.done .sn { background: #16a34a; }
+.step.dim { opacity: .55; }
+.step .btn { margin-top: 8px; display: inline-block; }
