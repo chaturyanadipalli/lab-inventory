@@ -40,12 +40,14 @@ function itemPop(id) {
   sheet('<div class="pophero">' + (ph ? '<img src="' + esc(ph) + '" data-act="view" data-src="' + esc(ph) + '" alt="">' : icon(i.item)) + '</div>' +
     '<h3 class="poph">' + needleDot(i.item, 14) + esc(i.item) + '</h3>' +
     (i.description ? '<div class="muted small">' + esc(i.description) + '</div>' : '') + '<div>' + tagChips(i.tags) + '</div>' +
-    (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') +
+    (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') + detailsHtml(i) +
     '<div class="stepper"><button data-act="step" data-id="' + esc(id) + '" data-d="-1" aria-label="One less">−</button><div style="text-align:center"><b id="pQ">' + (q === null ? '?' : q) + '</b><div class="muted small" id="pQs">' + (q === null ? 'not counted yet' : 'in stock') + '</div></div><button data-act="step" data-id="' + esc(id) + '" data-d="1" aria-label="One more">＋</button></div>' +
     '<div class="acts2"><button data-act="took" data-id="' + esc(id) + '">✋ Took one</button><button class="sec" data-act="move" data-id="' + esc(id) + '">↔ Move</button>' +
     '<button class="sec" data-act="recount" data-id="' + esc(id) + '">' + (D.aiEnabled ? '📷 Recount' : '# Count') + '</button><button class="sec" data-act="more" data-id="' + esc(id) + '">⋯ More</button></div>' +
     (i.updated ? '<p class="muted small" style="margin:10px 0 0">Updated ' + esc(i.updated) + (i.by ? ' by ' + esc(i.by) : '') + '</p>' : ''));
 }
+const DLAB = { supplier: 'Supplier', cat_no: 'Catalog No.', lot_no: 'Lot No.', batch_no: 'Batch No.', cas_no: 'CAS No.', mol_wt: 'Mol. Wt', amount: 'Amount', purity: 'Purity', expiry: 'Expiry', sample_type: 'Type', sterile: 'Sterile', dnase_free: 'DNase/RNase free', wrapped: 'Individually wrapped', properties: 'Properties', comment: 'Comment', added: 'Added' };
+function detailsHtml(i) { const d = i.d || {}, ks = Object.keys(DLAB).filter(k => d[k]); return ks.length ? '<dl class="dlist">' + ks.map(k => '<dt>' + DLAB[k] + '</dt><dd>' + esc(d[k]) + '</dd>').join('') + '</dl>' : ''; }
 const refreshPop = id => { const i = item(id); if (i && $('pQ')) { $('pQ').textContent = i.qty === '' ? '?' : i.qty; $('pQs').textContent = 'saving…'; } };
 
 act('pop', d => itemPop(d.id));

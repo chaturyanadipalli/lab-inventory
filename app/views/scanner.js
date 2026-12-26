@@ -8,10 +8,11 @@ import { scanAny } from '../camera.js';
 import { findCard } from './parts.js';
 import { lensOnFile } from './lens.js';
 import { addWithBarcode } from './add.js';
+import { placeAt } from './scan.js';
 
 export function openScanner() {
   scanAny({
-    label: id => go('#/loc/' + id),
+    label: id => { if (!placeAt(id)) go('#/loc/' + id); },
     barcode: showBarcode,
     photo: f => lensOnFile({ mode: 'find' }, f)
   });
