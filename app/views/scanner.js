@@ -13,6 +13,7 @@ import { placeAt } from './scan.js';
 export function openScanner() {
   scanAny({
     label: id => { if (!placeAt(id)) go('#/loc/' + id); },
+    item: id => go('#/item/' + id),
     barcode: showBarcode,
     photo: f => lensOnFile({ mode: 'find' }, f)
   });

@@ -197,6 +197,7 @@ function placeNow(id) {
     '<p class="muted" style="margin:0 0 4px">' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + '</p>' +
     '<p class="muted small" style="margin:0 0 14px">Take <b>' + esc(i.item) + '</b> there, then scan that drawer\'s QR label. It only counts as there once the label is scanned.</p>' +
     '<button class="bigbtn" data-act="placeScan">⌗ Scan ' + esc(l.name.split(' · ')[0]) + '\'s label</button></div>' +
+    '<a class="btn sec full" href="item-labels.html?ids=' + encodeURIComponent(id) + '&print=1" target="_blank">🖨 Print its QR label</a><div class="gap8"></div>' +
     '<button class="sec full" data-act="placeLater">Scan the next item first (put this away later)</button>' +
     '<p class="muted small center">Waiting items stay in More › To place until their label is scanned.</p>');
 }

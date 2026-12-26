@@ -304,6 +304,8 @@ export function scanAny(h) {
       try {
         const r = await read(v);
         if (!r || !r.text || !me.on) return;
+        const im = /[?&]item=([A-Za-z0-9_\-]+)/.exec(r.text);
+        if (im && h.item) { vibrate(); stopScan(); h.item(im[1]); return; }
         if (isLabel(r.text) || r.format === 'QR_CODE') {
           const id = labelId(r.text);
           if (loc(id)) { vibrate(); stopScan(); h.label(id); return; }

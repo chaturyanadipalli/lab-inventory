@@ -20,6 +20,8 @@ function startHash() {
   if (qs.get('page') === 'labels') { location.replace('labels.html'); return null; }
   const code = (qs.get('c') || (location.pathname.match(/\/([A-Za-z0-9]{3})\/?$/) || [])[1] || '').toUpperCase();
   if (code) { const l = store.byCode(code); return l ? '#/loc/' + l.id : (store.status.ready ? '#/notfound/' + code : null); }
+  const itemId = (qs.get('item') || '').replace(/[^A-Za-z0-9_\-]/g, '');
+  if (itemId) return store.item(itemId) || store.status.ready ? '#/item/' + itemId : null;
   const locId = (qs.get('loc') || '').replace(/[^A-Za-z0-9_\-]/g, '');
   if (locId) return '#/loc/' + locId;
   if (qs.get('inbox')) return '#/inbox';

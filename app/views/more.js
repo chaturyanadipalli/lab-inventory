@@ -15,6 +15,7 @@ function more() {
     row('❄️', 'Cold items', '4°C, −20°C, −80°C and their Data Matrix positions', 'data-go="#/cold"') +
     row('🗂', 'All drawers & shelves', 'A plain list, grouped by area', 'data-go="#/places/list"') +
     '<a class="card" href="labels.html" target="_blank"><span class="ic">🖨</span><span class="t">Print QR labels<div class="muted">1.5×1.5 in labels with permanent codes</div></span><span class="muted">›</span></a>' +
+    '<a class="card" href="item-labels.html?since=today" target="_blank"><span class="ic">🏷</span><span class="t">Print item labels<div class="muted">QR labels for items scanned today, on the Zebra</div></span><span class="muted">›</span></a>' +
     row('📲', 'Install on my phone', 'Open it from the home screen like an app', 'data-act="showInstall"') +
     row('👤', 'My name' + (WHO ? ': ' + esc(WHO) : ''), 'Shown in the activity log', 'data-act="name"') +
     row('🔄', 'Sync now', syncText(), 'data-act="syncNow"') +
