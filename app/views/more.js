@@ -18,6 +18,8 @@ function more() {
     row('📲', 'Install on my phone', 'Open it from the home screen like an app', 'data-act="showInstall"') +
     row('👤', 'My name' + (WHO ? ': ' + esc(WHO) : ''), 'Shown in the activity log', 'data-act="name"') +
     row('🔄', 'Sync now', syncText(), 'data-act="syncNow"') +
+    row('⬇️', 'Download inventory (CSV)', 'Every item with its spot, count and details', 'data-act="csv"') +
+    '<a class="card" href="https://docs.google.com/spreadsheets/d/1Hfywa_C_Lj-n_4FPzBnBiFFNhaTe9CAOtzLghaeqjyk/edit#gid=0" target="_blank" rel="noopener"><span class="ic">📗</span><span class="t">Open the Lab Inventory sheet<div class="muted">Items tab: updated live with every save</div></span><span class="muted">›</span></a>' +
     row('🔠', 'Bigger text: ' + (document.documentElement.classList.contains('big') ? 'on' : 'off'), 'Easier to read on the bench and in the cold room', 'data-act="bigText"') +
     row('🔒', 'Lab PIN', pin.get() ? 'Saved on this phone' : 'Only needed if the lab turned it on', 'data-act="pinSet"') +
     (D.aiEnabled ? row('✨', 'AI use', '<span id="aiUse">…</span>', 'data-act="aiUse"') : '') +
@@ -37,6 +39,17 @@ function syncText() {
   return status.lastSync ? 'Up to date · checked ' + new Date(status.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Get the latest from the sheet';
 }
 act('name', () => askName(() => redraw()));
+/* CSV of the whole inventory, made on the phone from the copy it already has (works offline too). */
+const CSV_D = ['supplier', 'cat_no', 'lot_no', 'batch_no', 'cas_no', 'mol_wt', 'amount', 'purity', 'expiry', 'sample_type', 'sterile', 'dnase_free', 'wrapped', 'properties', 'comment', 'added'];
+act('csv', () => {
+  const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const head = ['Item_ID', 'Item', 'Location', 'Area', 'Qty', 'Description'].concat(['Supplier', 'Catalog No.', 'Lot No.', 'Batch No.', 'CAS No.', 'Mol. Wt', 'Amount', 'Purity', 'Expiry', 'Sample type', 'Sterile', 'DNase/RNase free', 'Individually wrapped', 'Properties', 'Comment', 'Date added', 'Updated', 'Updated by']);
+  const rows = D.items.map(i => { const l = loc(i.locId), d = i.d || {}; return [i.id, i.item, l ? l.name.split(' · ')[0] : (/^GO:/.test(i.hint || '') ? 'Waiting to be placed' : 'To place'), l ? l.area : '', i.qty, i.description].concat(CSV_D.map(k => d[k] || '')).concat([i.updated, i.by]); });
+  const blob = new Blob(['\ufeff' + [head].concat(rows).map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lab-inventory-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast('⬇️ ' + rows.length + ' items downloaded');
+});
 act('syncNow', async () => {
   busy(true, 'Syncing…');
   try { await flush(); await refresh(); busy(false); toast('✓ Up to date'); more(); } catch (e) { fail(e); }
@@ -49,7 +62,8 @@ function inboxView() {
   let h = '<p class="muted" style="margin-top:0">New purchases from the PI purchase sheet that don\'t have a clear drawer or shelf yet. Give each one a spot. It is added there, and the purchase sheet shows its new status.</p>';
   if (!its.length) h += '<div class="ok">✅ Everything has a spot. Nothing to place.</div>';
   its.forEach(i => {
-    const hint = i.hint || '', amb = hint && hint.indexOf('NEW:') !== 0;
+    const hint = i.hint || '', go2 = /^GO:/.test(hint), amb = hint && !go2 && hint.indexOf('NEW:') !== 0;
+    if (go2) { const t = loc(hint.slice(3)); h += '<div class="card"><b>' + esc(i.item) + '</b>' + (i.qty !== '' ? ' <span class="pill">' + esc(i.qty) + '</span>' : '') + '<div class="hint" style="margin:10px 0 0">📦 Scanned in. Put it in <b>' + esc(t ? t.name.split(' · ')[0] : '?') + '</b> and scan that label to confirm.</div><div class="actions"><button class="sm" data-act="placeScan">⌗ Scan the label</button><button class="sec sm" data-act="placePick" data-id="' + esc(i.id) + '">📍 Choose another spot</button><button class="sec sm danger" data-act="inboxRemove" data-id="' + esc(i.id) + '">Remove</button></div></div>'; return; }
     let btns = '';
     if (amb) btns = hint.split(',').filter(id => loc(id)).map(id => '<button class="ghost sm" data-act="place" data-id="' + esc(i.id) + '" data-to="' + esc(id) + '">' + esc(loc(id).name) + '</button>').join('');
     else if (hint) btns = '<button class="ghost sm" data-act="placeNew" data-id="' + esc(i.id) + '">＋ Make “' + esc(hint.slice(4)) + '” a spot</button>';
