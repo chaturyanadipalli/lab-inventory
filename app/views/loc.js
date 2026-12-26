@@ -108,6 +108,7 @@ function itemMenu(id) {
     (D.aiEnabled ? '<button class="card" id="mTeach"><span class="ic">📷</span><span class="t">Let the AI look at it<div class="muted">colour, size, gauge and a count</div></span></button>' : '') +
     (i.photoIds.length < 3 ? '<button class="card" id="mPhoto"><span class="ic">📸</span><span class="t">Add a photo (' + i.photoIds.length + ' of 3)</span></button>' : '') +
     (i.photoIds.length ? '<button class="card" id="mDelPh"><span class="ic">🗑</span><span class="t">Remove the last photo</span></button>' : '') +
+    '<a class="card" href="item-labels.html?ids=' + encodeURIComponent(id) + '" target="_blank"><span class="ic">🖨</span><span class="t">Print a QR label<div class="muted">for the Zebra, scan it later to open this item</div></span></a>' +
     '<button class="card danger" id="mRemove"><span class="ic">➖</span><span class="t">Remove: used up or thrown away</span></button></div>');
   $('mEdit').onclick = () => editItem(id);
   if ($('mTeach')) $('mTeach').onclick = () => { closeSheet(); teach(id); };
@@ -159,4 +160,12 @@ export function labelSheet(id) {
 }
 
 route('/loc/([^/]+)', id => showLoc(id), { live: true, depth: 1 });
+/* An item's own QR label (lab.m8.ink/?item=I…): its drawer, with its card open. */
+route('/item/([^/]+)', id => {
+  const i = item(id);
+  if (!i) { frame('places', 'Item', 1); return main('<div class="hint">This item is not in the inventory any more. It may have been used up and removed.</div><button class="full" data-go="#/">Home</button>'); }
+  if (i.locId && loc(i.locId)) showLoc(i.locId, id);
+  else { frame('places', 'Item', 1); main('<div class="hint">📦 <b>' + esc(i.item) + '</b> is not in a drawer or shelf yet.</div><button class="full" data-go="#/inbox">See items waiting to be put away</button>'); }
+  itemPop(id);
+}, { depth: 1 });
 route('/loc/([^/]+)/([^/]+)', showLoc, { live: true, depth: 1 });
