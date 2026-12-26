@@ -21,7 +21,7 @@ function startHash() {
   const code = (qs.get('c') || (location.pathname.match(/\/([A-Za-z0-9]{3})\/?$/) || [])[1] || '').toUpperCase();
   if (code) { const l = store.byCode(code); return l ? '#/loc/' + l.id : (store.status.ready ? '#/notfound/' + code : null); }
   const itemId = (qs.get('item') || '').replace(/[^A-Za-z0-9_\-]/g, '');
-  if (itemId) return store.item(itemId) || store.status.ready ? '#/item/' + itemId : null;
+  if (itemId) return '#/item/' + itemId;
   const locId = (qs.get('loc') || '').replace(/[^A-Za-z0-9_\-]/g, '');
   if (locId) return '#/loc/' + locId;
   if (qs.get('inbox')) return '#/inbox';
@@ -85,7 +85,7 @@ async function boot() {
   }
   const h = startHash();
   if (h) { cleanUrl(h); show(); }
-  if (!WHO) askName();
+  if (!WHO && !/^#\/(item|place)\//.test(h || '')) askName();   // an item label opens its card first; the name is asked when something is saved
 }
 
 route('/notfound/([^/]+)', code => { frame('places', 'Label ' + code, 1); main('<div class="hint">Label <b>' + esc(code) + '</b> is not linked to a drawer or shelf yet. Check the code, or ask whoever printed it.</div><button class="full" data-go="#/places">See all drawers & shelves</button>'); }, { depth: 1 });
