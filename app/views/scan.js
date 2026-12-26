@@ -191,16 +191,22 @@ function save() {
 /* ---------- put it away: scan the drawer's label to confirm ---------- */
 function placeNow(id) {
   const i = item(id), l = i && loc(targetOf(i));
-  if (!i || !l) return startView();
+  if (!i || !l) return S ? startView() : go('#/inbox');
+  const dn = l.name.split(' · ')[0], printed = PRINTED.has(id);
   frame('add', 'Put it away', 1);
-  main('<div class="card center pad"><div style="font-size:44px">📦➜🗄</div><h2 style="margin:6px 0">Put it in ' + esc(l.name.split(' · ')[0]) + '</h2>' +
-    '<p class="muted" style="margin:0 0 4px">' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + '</p>' +
-    '<p class="muted small" style="margin:0 0 14px">Take <b>' + esc(i.item) + '</b> there, then scan that drawer\'s QR label. It only counts as there once the label is scanned.</p>' +
-    '<button class="bigbtn" data-act="placeScan">⌗ Scan ' + esc(l.name.split(' · ')[0]) + '\'s label</button></div>' +
-    '<a class="btn sec full" href="item-labels.html?ids=' + encodeURIComponent(id) + '&print=1" target="_blank">🖨 Print its QR label</a><div class="gap8"></div>' +
-    '<button class="sec full" data-act="placeLater">Scan the next item first (put this away later)</button>' +
-    '<p class="muted small center">Waiting items stay in More › To place until their label is scanned.</p>');
+  main('<div class="card pad"><h2 style="margin:0 0 2px">' + esc(i.item) + '</h2><p class="muted small" style="margin:0 0 12px">Goes in <b>' + esc(dn) + '</b> · ' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + '</p>' +
+    '<div class="steps">' +
+    '<div class="step' + (printed ? ' done' : '') + '"><span class="sn">' + (printed ? '✓' : '1') + '</span><div><b>Print its QR label</b><div class="muted small">On the Zebra. One label for this item.</div>' +
+      '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="printLbl" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + '&print=1" target="_blank">🖨 ' + (printed ? 'Print again' : 'Print label') + '</a></div></div>' +
+    '<div class="step' + (printed ? '' : ' dim') + '"><span class="sn">2</span><div><b>Stick it on the item</b><div class="muted small">Somewhere flat and easy to scan.</div></div></div>' +
+    '<div class="step' + (printed ? '' : ' dim') + '"><span class="sn">3</span><div><b>Put it in ' + esc(dn) + ' and scan the drawer\'s QR</b><div class="muted small">It only counts as there once that label is scanned.</div></div></div>' +
+    '</div><button class="bigbtn" data-act="placeScan">⌗ Scan ' + esc(dn) + '\'s label</button></div>' +
+    (S ? '<button class="sec full" data-act="placeLater">Scan the next item first (put this away later)</button>' +
+      '<p class="muted small center">Doing a whole delivery? Scan everything first, then More › Print item labels prints them all. Scan an item\'s label later to see where it goes.</p>' : ''));
 }
+const PRINTED = new Set();
+act('printLbl', (d, el) => { window.open(el.href, '_blank'); PRINTED.add(d.id); setTimeout(() => placeNow(d.id), 300); });
+route('/place/([^/]+)', placeNow, { depth: 1 });
 act('placeLater', () => shoot());
 act('placeScan', () => scanLabel(id => placeAt(id, () => (S && location.hash === '#/add/scan' ? startView() : null))));
 

@@ -164,6 +164,7 @@ route('/loc/([^/]+)', id => showLoc(id), { live: true, depth: 1 });
 route('/item/([^/]+)', id => {
   const i = item(id);
   if (!i) { frame('places', 'Item', 1); return main('<div class="hint">This item is not in the inventory any more. It may have been used up and removed.</div><button class="full" data-go="#/">Home</button>'); }
+  if (!i.locId && /^GO:/.test(i.hint || '')) return go('#/place/' + id, true);
   if (i.locId && loc(i.locId)) showLoc(i.locId, id);
   else { frame('places', 'Item', 1); main('<div class="hint">📦 <b>' + esc(i.item) + '</b> is not in a drawer or shelf yet.</div><button class="full" data-go="#/inbox">See items waiting to be put away</button>'); }
   itemPop(id);
