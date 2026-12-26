@@ -59,8 +59,8 @@ function reindex(s) {
 const LOCAL = {
   api_addItem(s, a) {
     if (s.items.some(i => i.id === a.id)) return;
-    s.items.push({ id: a.id, locId: a.locId, item: a.item, description: a.description || '', qty: a.qty == null ? '' : a.qty, updated: nowText(), by: a.who,
-      hint: '', tags: a.tags || '', photoIds: [], localPhotos: (a.photos || []).map(p => 'data:' + (p.mime || 'image/jpeg') + ';base64,' + p.data), pending: true });
+    s.items.push({ id: a.id, locId: a.place ? '' : a.locId, item: a.item, description: a.description || '', qty: a.qty == null ? '' : a.qty, updated: nowText(), by: a.who,
+      hint: a.place ? 'GO:' + a.locId : '', tags: a.tags || '', d: Object.assign({}, a.d || {}), photoIds: [], localPhotos: (a.photos || []).map(p => 'data:' + (p.mime || 'image/jpeg') + ';base64,' + p.data), pending: true });
   },
   api_updateItem(s, a) {
     const i = s.items.find(x => x.id === a.itemId); if (!i) return;
@@ -69,6 +69,7 @@ const LOCAL = {
     if (a.delta != null) i.qty = Math.max(0, (Number(i.qty) || 0) + Number(a.delta));
     else if (a.qty != null) i.qty = a.qty;
     if (a.low != null) i.low = a.low;
+    if (a.d) i.d = Object.assign({}, i.d || {}, a.d);
     i.updated = nowText(); i.by = a.who; i.pending = true;
   },
   api_removeItem(s, a) { s.items = s.items.filter(i => i.id !== a.itemId); },
