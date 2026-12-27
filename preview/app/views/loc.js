@@ -5,6 +5,7 @@ import { route, frame, main, act, go, sheet, closeSheet, viewer, busy, toast, fa
 import { call } from '../api.js';
 import { takePhoto, toJpeg, img64, b64 } from '../camera.js';
 import { pickLocation } from './picker.js';
+import { notPresent, statusHtml, enterAt } from './physical.js';
 import { areaHash } from './places.js';
 
 const qrSrc = l => (l.code && D.qrBase ? D.qrBase + l.code : location.origin + location.pathname + '?loc=' + encodeURIComponent(l.id));
@@ -16,11 +17,12 @@ function showLoc(id, litItem) {
   const its = itemsIn(id), isDrawer = l.type === 'Drawer';
   const tiles = its.map((i, k) => {
     const q = i.qty === '' || i.qty == null ? '' : i.qty, ph = itemPhoto(i, 200);
-    return '<button class="it' + (i.id === litItem ? ' lit' : '') + (isPending(i.id) ? ' sync' : '') + '" style="animation-delay:' + Math.min(k * 40, 600) + 'ms" data-act="pop" data-id="' + esc(i.id) + '">' +
+    return '<button class="it' + (i.id === litItem ? ' lit' : '') + (isPending(i.id) ? ' sync' : '') + (notPresent(i) ? ' npi' : '') + '" style="animation-delay:' + Math.min(k * 40, 600) + 'ms" data-act="pop" data-id="' + esc(i.id) + '">' +
       (ph ? '<img src="' + esc(ph) + '" loading="lazy" alt="">' : '<span class="e">' + icon(i.item) + '</span>') +
       '<span class="nm2">' + needleDot(i.item) + esc(i.item) + '</span><span class="q' + (q === '' ? ' none' : '') + '">' + (q === '' ? '#?' : esc(q)) + '</span></button>';
   }).join('') || '<p class="empty">Empty. Tap 📷 Add here.</p>';
-  main('<div class="locbar">' + (l.code ? '<button class="code" data-act="label" data-id="' + esc(id) + '">' + esc(l.code) + ' <small>🏷 label</small></button>' : '') +
+  const npl = its.filter(notPresent);
+  main((npl.length ? '<div class="nppbox"><b>⛔ ' + npl.length + ' NOT PHYSICALLY PRESENT</b><div class="muted small">' + npl.map(i => esc(i.item)).join(', ') + '</div><button class="green sm" data-act="locEnter" data-id="' + esc(id) + '">📥 Physically enter items</button></div>' : '') + '<div class="locbar">' + (l.code ? '<button class="code" data-act="label" data-id="' + esc(id) + '">' + esc(l.code) + ' <small>🏷 label</small></button>' : '') +
     '<span class="muted">' + esc(areaShort(l.area)) + (labelOf(l) ? ' · ' + esc(labelOf(l)) : '') + ' · ' + plural(its.length, 'item') + '</span></div>' +
     (isDrawer ? '<div class="open"><div class="tray"><div class="inner">' + tiles + '</div></div><div class="front"><span>' + esc(num(l)) + '</span></div></div>'
       : '<div class="sview"><div class="inner">' + tiles + '</div><div class="board"><span>' + esc(num(l)) + '</span></div></div>') +
@@ -40,17 +42,20 @@ function itemPop(id) {
   sheet('<div class="pophero">' + (ph ? '<img src="' + esc(ph) + '" data-act="view" data-src="' + esc(ph) + '" alt="">' : icon(i.item)) + '</div>' +
     '<h3 class="poph">' + needleDot(i.item, 14) + esc(i.item) + '</h3>' +
     (i.description ? '<div class="muted small">' + esc(i.description) + '</div>' : '') + '<div>' + tagChips(i.tags) + '</div>' +
-    (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') + detailsHtml(i) +
+    (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') + '<div class="stline">' + statusHtml(i) + '</div>' +
+    (notPresent(i) ? '<button class="full green" data-go="#/place/' + esc(id) + '">📥 Print label & physically enter it</button>' : '') + detailsHtml(i) +
+    (i.d && i.d.printed_at ? '<p class="muted small">🏷 QR label printed ' + esc(i.d.printed_at) + (i.d.printed_by ? ' by ' + esc(i.d.printed_by) : '') + '</p>' : '') +
     '<div class="stepper"><button data-act="step" data-id="' + esc(id) + '" data-d="-1" aria-label="One less">−</button><div style="text-align:center"><b id="pQ">' + (q === null ? '?' : q) + '</b><div class="muted small" id="pQs">' + (q === null ? 'not counted yet' : 'in stock') + '</div></div><button data-act="step" data-id="' + esc(id) + '" data-d="1" aria-label="One more">＋</button></div>' +
     '<div class="acts2"><button data-act="took" data-id="' + esc(id) + '">✋ Took one</button><button class="sec" data-act="move" data-id="' + esc(id) + '">↔ Move</button>' +
     '<button class="sec" data-act="recount" data-id="' + esc(id) + '">' + (D.aiEnabled ? '📷 Recount' : '# Count') + '</button><button class="sec" data-act="more" data-id="' + esc(id) + '">⋯ More</button></div>' +
     (i.updated ? '<p class="muted small" style="margin:10px 0 0">Updated ' + esc(i.updated) + (i.by ? ' by ' + esc(i.by) : '') + '</p>' : ''));
 }
-const DLAB = { supplier: 'Supplier', cat_no: 'Catalog No.', lot_no: 'Lot No.', batch_no: 'Batch No.', cas_no: 'CAS No.', mol_wt: 'Mol. Wt', amount: 'Amount', purity: 'Purity', expiry: 'Expiry', sample_type: 'Type', sterile: 'Sterile', dnase_free: 'DNase/RNase free', wrapped: 'Individually wrapped', properties: 'Properties', comment: 'Comment', added: 'Added' };
+const DLAB = { supplier: 'Supplier', cat_no: 'Catalog No.', model_no: 'Model No.', tc_treated: 'TC treated', cap: 'Cap', lot_no: 'Lot No.', batch_no: 'Batch No.', cas_no: 'CAS No.', mol_wt: 'Mol. Wt', amount: 'Amount', purity: 'Purity', expiry: 'Expiry', sample_type: 'Type', sterile: 'Sterile', dnase_free: 'DNase/RNase free', wrapped: 'Individually wrapped', properties: 'Properties', comment: 'Comment', added: 'Added' };
 function detailsHtml(i) { const d = i.d || {}, ks = Object.keys(DLAB).filter(k => d[k]); return ks.length ? '<dl class="dlist">' + ks.map(k => '<dt>' + DLAB[k] + '</dt><dd>' + esc(d[k]) + '</dd>').join('') + '</dl>' : ''; }
 const refreshPop = id => { const i = item(id); if (i && $('pQ')) { $('pQ').textContent = i.qty === '' ? '?' : i.qty; $('pQs').textContent = 'saving…'; } };
 
 act('pop', d => itemPop(d.id));
+act('locEnter', d => enterAt(d.id));
 act('step', d => needName(() => { const i = item(d.id); if (!i) return; if (i.qty === '' && Number(d.d) < 0) return; bump(d.id, Number(d.d), WHO); refreshPop(d.id); }));
 act('took', d => needName(() => {
   const i = item(d.id); closeSheet();
@@ -164,7 +169,7 @@ route('/loc/([^/]+)', id => showLoc(id), { live: true, depth: 1 });
 route('/item/([^/]+)', id => {
   const i = item(id);
   if (!i) { frame('places', 'Item', 1); return main('<div class="hint">This item is not in the inventory any more. It may have been used up and removed.</div><button class="full" data-go="#/">Home</button>'); }
-  if (!i.locId && /^GO:/.test(i.hint || '')) return go('#/place/' + id, true);
+  if (notPresent(i)) return go('#/place/' + id, true);
   if (i.locId && loc(i.locId)) showLoc(i.locId, id);
   else { frame('places', 'Item', 1); main('<div class="hint">📦 <b>' + esc(i.item) + '</b> is not in a drawer or shelf yet.</div><button class="full" data-go="#/inbox">See items waiting to be put away</button>'); }
   itemPop(id);
