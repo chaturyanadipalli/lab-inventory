@@ -51,23 +51,58 @@ export function pickLocation(title, exclude, done, hintText) {
   }
 }
 
-/** New drawer, shelf or spot. It gets its permanent label code from the server, so this one needs a connection. */
-export function newLocation(then) {
-  const areas = Array.from(new Set(D.locations.map(l => l.area)));
-  sheet('<h3>New drawer, shelf or spot</h3><div class="tabs"><button class="on" id="ntD">🗄 Drawer</button><button id="ntS">📚 Shelf / other spot</button></div>' +
-    '<label for="nlN">Name</label><input id="nlN" placeholder="e.g. Drawer V2, Countertop, Cold room rack"><label for="nlA">Area</label><input id="nlA" placeholder="e.g. Lab Aisle 2" list="areas"><datalist id="areas">' +
-    areas.map(a => '<option value="' + esc(a) + '">').join('') + '</datalist><div class="gap"></div><button class="full" id="nlOk">Create</button>');
-  let type = 'Drawer';
-  $('ntD').onclick = () => { type = 'Drawer'; $('ntD').classList.add('on'); $('ntS').classList.remove('on'); };
-  $('ntS').onclick = () => { type = 'Shelf'; $('ntS').classList.add('on'); $('ntD').classList.remove('on'); };
-  $('nlOk').onclick = () => {
-    const n = $('nlN').value.trim(); if (!n) return;
-    needName(() => {
-      closeSheet(); busy(true, 'Creating and giving it a label code…');
-      now('api_addLocation', { type, name: n, area: $('nlA').value.trim(), who: WHO }).then(r => {
-        busy(false); toast('Created. Print its label from 🏷 QR labels.');
-        if (then) then(r.newLocId);
-      }).catch(fail);
-    });
+/* ---------- Create a drawer, shelf, freezer or cold room on its own ----------
+   Shows the last one of that kind, what is in it, the others in that area, and the next free designation,
+   so nobody has to remember numbers. */
+const KINDS = [['Drawer', '🗄 Drawer'], ['Shelf', '📚 Shelf'], ['Freezer', '❄️ Freezer'], ['Cold room', '🧊 Cold room']];
+const shortOf = l => String(l.name).split(' · ')[0].trim();
+const labelOf = l => String(l.name).split(' · ').slice(1).join(' · ');
+/** Next free name: Shelf 57 after Shelf 56; Drawer V2 after Drawer U2 (same aisle); Freezer 2 after Freezer 1. */
+export function nextName(type, area) {
+  const same = D.locations.filter(l => l.type === type), names = same.map(shortOf);
+  if (type === 'Drawer') {
+    const inArea = same.filter(l => !area || l.area === area).map(shortOf).map(n => /^Drawer\s+([A-Z])(\d*)$/i.exec(n)).filter(Boolean);
+    if (inArea.length) {
+      const last = inArea.sort((x, y) => (x[2] || '').localeCompare(y[2] || '') || x[1].localeCompare(y[1])).pop();
+      let c = last[1].toUpperCase().charCodeAt(0) + 1, cand;
+      do { cand = 'Drawer ' + (c <= 90 ? String.fromCharCode(c) : 'A') + (c <= 90 ? last[2] : String(Number(last[2] || 1) + 1)); c++; } while (names.indexOf(cand) >= 0 && c < 200);
+      return cand;
+    }
+    return 'Drawer A';
+  }
+  const word = type === 'Cold room' ? 'Cold room' : type;
+  const nums = names.map(n => new RegExp('^' + word + '\\s+(\\d+)$', 'i').exec(n)).filter(Boolean).map(m => Number(m[1]));
+  return word + ' ' + ((nums.length ? Math.max.apply(null, nums) : 0) + 1);
+}
+export function newLocation(then, preType) {
+  let type = preType || 'Drawer';
+  const areasOf = t => Array.from(new Set(D.locations.filter(l => l.type === t).map(l => l.area).filter(Boolean)));
+  const render = () => {
+    const same = D.locations.filter(l => l.type === type), last = same[same.length - 1], areas = areasOf(type);
+    const area = $('nlA') ? $('nlA').value : (last ? last.area : areas[0] || '');
+    const inArea = same.filter(l => l.area === area);
+    sheet('<h3>Create a new ' + type.toLowerCase() + '</h3><div class="tabs">' + KINDS.map(([t, lab]) => '<button data-t="' + t + '" class="' + (t === type ? 'on' : '') + '">' + lab + '</button>').join('') + '</div>' +
+      (last ? '<div class="card" style="margin-top:10px"><div class="muted small">Last ' + type.toLowerCase() + ' created</div><b>' + esc(shortOf(last)) + '</b>' + (labelOf(last) ? ' · ' + esc(labelOf(last)) : '') + ' <span class="muted small">' + esc(last.area || '') + '</span>' +
+        '<div class="muted small">' + (itemsIn(last.id).length ? 'Contains: ' + esc(itemsIn(last.id).map(i => i.item).join(', ')) : 'Empty') + '</div></div>' : '<p class="muted">No ' + type.toLowerCase() + ' exists yet.</p>') +
+      '<label for="nlA">Area</label><input id="nlA" list="nlAreas" value="' + esc(area) + '" placeholder="e.g. Lab Aisle 2"><datalist id="nlAreas">' + areas.map(a => '<option value="' + esc(a) + '">').join('') + '</datalist>' +
+      '<label for="nlN">Designation</label><input id="nlN" value="' + esc(nextName(type, area)) + '"><div class="muted small">Next available, filled in for you. Change it if you need to.</div>' +
+      '<label for="nlD">What goes in it (description)</label><input id="nlD" placeholder="e.g. Lancets, blood draw supplies">' +
+      '<div class="gap"></div><button class="full" id="nlOk">Create ' + type.toLowerCase() + '</button>' +
+      (inArea.length ? '<div class="sect"><span>Already in ' + esc(area || 'this area') + '</span><span>' + inArea.length + '</span></div>' +
+        inArea.map(l => '<div class="card"><b>' + esc(shortOf(l)) + '</b>' + (labelOf(l) ? ' · ' + esc(labelOf(l)) : '') + '<div class="muted small">' + (itemsIn(l.id).length ? esc(itemsIn(l.id).map(i => i.item).join(', ')) : 'Empty') + '</div></div>').join('') : ''));
+    $$('#sheet [data-t]').forEach(b => { b.onclick = () => { type = b.dataset.t; if ($('nlA')) $('nlA').value = ''; render(); }; });
+    $('nlA').onchange = () => { $('nlN').value = nextName(type, $('nlA').value); render(); };
+    $('nlOk').onclick = () => {
+      const n = $('nlN').value.trim(), desc = $('nlD').value.trim(); if (!n) return;
+      if (D.locations.some(l => shortOf(l).toLowerCase() === n.toLowerCase())) return toast(n + ' already exists. Pick another designation.');
+      needName(() => {
+        closeSheet(); busy(true, 'Creating ' + n + ' and giving it a label code…');
+        now('api_addLocation', { type, name: n + (desc ? ' · ' + desc : ''), notes: desc, area: $('nlA') ? $('nlA').value.trim() : area, who: WHO }).then(r => {
+          busy(false); toast('✅ Created ' + n + '. Print its QR label from 🖨 Print QR labels.');
+          if (then) then(r.newLocId);
+        }).catch(fail);
+      });
+    };
   };
+  render();
 }

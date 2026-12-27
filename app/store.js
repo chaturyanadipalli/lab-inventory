@@ -59,8 +59,8 @@ function reindex(s) {
 const LOCAL = {
   api_addItem(s, a) {
     if (s.items.some(i => i.id === a.id)) return;
-    s.items.push({ id: a.id, locId: a.place ? '' : a.locId, item: a.item, description: a.description || '', qty: a.qty == null ? '' : a.qty, updated: nowText(), by: a.who,
-      hint: a.place ? 'GO:' + a.locId : '', tags: a.tags || '', d: Object.assign({}, a.d || {}), photoIds: [], localPhotos: (a.photos || []).map(p => 'data:' + (p.mime || 'image/jpeg') + ';base64,' + p.data), pending: true });
+    s.items.push({ id: a.id, locId: a.locId, item: a.item, description: a.description || '', qty: a.qty == null ? '' : a.qty, updated: nowText(), by: a.who,
+      hint: '', tags: a.tags || '', d: Object.assign({}, a.d || {}, { status: 'NOT PHYSICALLY PRESENT' }), photoIds: [], localPhotos: (a.photos || []).map(p => 'data:' + (p.mime || 'image/jpeg') + ';base64,' + p.data), pending: true });
   },
   api_updateItem(s, a) {
     const i = s.items.find(x => x.id === a.itemId); if (!i) return;
@@ -73,7 +73,10 @@ const LOCAL = {
     i.updated = nowText(); i.by = a.who; i.pending = true;
   },
   api_removeItem(s, a) { s.items = s.items.filter(i => i.id !== a.itemId); },
-  api_moveItem(s, a) { const i = s.items.find(x => x.id === a.itemId); if (i) { i.locId = a.toLoc; i.hint = ''; i.updated = nowText(); i.pending = true; } },
+  api_moveItem(s, a) { const i = s.items.find(x => x.id === a.itemId); if (i) { i.locId = a.toLoc; i.hint = ''; i.updated = nowText(); i.pending = true;
+    i.d = Object.assign({}, i.d || {}, a.scanned ? { status: 'PHYSICALLY PRESENT', entered_at: nowText(), entered_by: a.who } : { status: 'NOT PHYSICALLY PRESENT' }); } },
+  api_enterItem(s, a) { const i = s.items.find(x => x.id === a.itemId); if (i && i.locId === a.locId) { i.d = Object.assign({}, i.d || {}, { status: 'PHYSICALLY PRESENT', entered_at: nowText(), entered_by: a.who }); i.pending = true; } },
+  api_markPrinted(s, a) { (a.ids || []).forEach(id => { const i = s.items.find(x => x.id === id); if (i) i.d = Object.assign({}, i.d || {}, { printed_at: nowText(), printed_by: a.who }); }); },
   api_setTags(s, a) { const i = s.items.find(x => x.id === a.itemId); if (i) i.tags = a.tags || ''; },
   api_auditCheck(s, a) {
     Object.keys(a.qty || {}).forEach(id => { const i = s.items.find(x => x.id === id); if (i) { i.qty = a.qty[id]; i.pending = true; } });

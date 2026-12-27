@@ -6,24 +6,25 @@
       so the inventory says where the item really is. Cold items go to SUPPLY_SHEET, and the Data Matrix gives them a box.
    If the lab already has it, it adds to that item instead of making a copy. */
 import { $, $$, esc, icon, newItemId, shortN, areaShort, locPhoto } from '../util.js';
-import { D, loc, item, change, bump } from '../store.js';
+import { D, loc, item, change, bump, refresh } from '../store.js';
 import { route, frame, main, act, go, busy, toast, fail, needName, WHO, sheet, closeSheet } from '../ui.js';
 import { call } from '../api.js';
 import { takePhoto, prepPhoto, img64, scanLabel } from '../camera.js';
 import { pickLocation } from './picker.js';
+import { notPresent, enterAt } from './physical.js';
 import { thumbHtml } from './parts.js';
 
 let S = null;          // this unpacking session: {spot, done: [], cur}
 const COLD = ['4C', '-20C', '-80C'];
 const tempLabel = s => (s === 'Room' ? '🏠 Room' : '❄️ ' + s.replace('C', '°C').replace('-', '−'));
-const FIELDS = [['supplier', 'Supplier'], ['cat_no', 'Catalog No.'], ['lot_no', 'Lot No.'], ['batch_no', 'Batch No.'], ['cas_no', 'CAS No.'],
+const FIELDS = [['supplier', 'Supplier'], ['cat_no', 'Catalog No.'], ['model_no', 'Model No.'], ['lot_no', 'Lot No.'], ['batch_no', 'Batch No.'], ['cas_no', 'CAS No.'],
   ['mol_wt', 'Mol. Wt'], ['amount', 'Amount'], ['purity', 'Purity'], ['expiry', 'Expiry'], ['sample_type', 'Sample type']];
-const FLAGS = [['sterile', 'Sterile'], ['dnase_free', 'DNase/RNase free'], ['wrapped', 'Individually wrapped']];
+const FLAGS = [['sterile', 'Sterile'], ['dnase_free', 'DNase/RNase free'], ['wrapped', 'Individually wrapped'], ['tc_treated', 'TC treated']];
 const yn = v => (/^(y|yes|true)$/i.test(String(v || '')) ? 'Yes' : /^(n|no|false)$/i.test(String(v || '')) ? 'No' : '');
 
-/** Items scanned in this browser that still wait for their drawer label to be scanned. */
-export const waiting = () => D.items.filter(i => !i.locId && /^GO:/.test(i.hint || ''));
-const targetOf = i => String(i.hint || '').slice(3);
+/** Items added but NOT PHYSICALLY PRESENT yet (assigned to a spot, waiting to be scanned in). */
+export const waiting = () => D.items.filter(notPresent);
+const targetOf = i => i.locId;
 
 function startView() {
   if (!S) S = { spot: '', done: [], cur: null };
@@ -31,7 +32,7 @@ function startView() {
   if (S.cur) return review();
   const l = loc(S.spot), w = waiting();
   main((w.length ? placeBanner(w) : '') +
-    '<div class="card"><h3 style="margin:0 0 4px">Unpacking a delivery?</h3><p class="muted" style="margin:0">Two photos per item: the front, then the back or side label. The app reads every detail it can (catalog, lot, CAS, sterility…), fills gaps from the lab\'s own records, and you check it. Then you put it away and scan that drawer\'s label to confirm.</p></div>' +
+    '<div class="card"><h3 style="margin:0 0 4px">Unpacking a delivery?</h3><p class="muted" style="margin:0">Two photos per item: the front, then the back or side label. The app reads every detail it can (catalog, lot, CAS, sterility…), fills gaps from the lab\'s own records, and you check it. It stays NOT PHYSICALLY PRESENT until you print its QR label, stick it on, scan the drawer\'s label and then the item\'s.</p></div>' +
     '<div class="sect"><span>Where are they going?</span></div>' +
     '<button class="opt' + (S.spot ? '' : ' on') + '" data-act="scSpot" data-v=""><div class="thumb">✨</div><div style="text-align:left"><b>Suggest a spot for each item</b><div class="muted small">Next to similar things already in the lab</div></div></button>' +
     (l ? '<div class="opt on">' + thumbHtml(locPhoto(l), '🗄') + '<div><b>✓ All into ' + esc(l.name) + '</b><div class="muted small">' + esc(l.area) + '</div></div></div>' : '') +
@@ -41,14 +42,14 @@ function startView() {
 }
 function placeBanner(w) {
   const by = {}; w.forEach(i => { (by[targetOf(i)] = by[targetOf(i)] || []).push(i); });
-  return '<div class="placebox"><b>📍 ' + w.length + ' item' + (w.length > 1 ? 's' : '') + ' waiting to be put away</b>' +
+  return '<div class="placebox"><b>⛔ ' + w.length + ' item' + (w.length > 1 ? 's' : '') + ' NOT PHYSICALLY PRESENT yet</b>' +
     Object.keys(by).map(id => { const l = loc(id); return '<div class="placerow"><div><b>' + esc(l ? l.name.split(' · ')[0] + (l.area ? ' · ' + areaShort(l.area) : '') : id) + '</b><div class="muted small">' + by[id].map(i => esc(i.item)).join(', ') + '</div></div>' +
-      '<button class="sm" data-act="placeScan">⌗ Scan its label</button></div>'; }).join('') + '</div>';
+      '<button class="sm" data-act="placeScan" data-loc="' + esc(id) + '">⌗ Scan its label</button></div>'; }).join('') + '</div>';
 }
 function doneList() {
   if (!S.done.length) return '';
   return '<div class="sect"><span>Saved this time</span><span>' + S.done.length + '</span></div>' + S.done.slice().reverse().map(d =>
-    '<div class="card flexrow"><span style="font-size:22px">' + icon(d.name) + '</span><div style="flex:1;min-width:0"><b>' + esc(d.name) + '</b><div class="muted small">' + esc(d.where) + '</div></div><span class="pill">' + esc(d.qty) + '</span></div>').join('');
+    '<div class="card flexrow"><span style="font-size:22px">' + icon(d.name) + '</span><div style="flex:1;min-width:0"><b>' + esc(d.name) + '</b><div class="muted small">' + esc(d.where) + '</div></div>' + (d.id && item(d.id) && notPresent(item(d.id)) ? '<button class="sm" data-go="#/place/' + esc(d.id) + '">Put away</button>' : '<span class="pill">' + esc(d.qty) + '</span>') + '</div>').join('');
 }
 act('scSpot', d => { S.spot = d.v; startView(); });
 act('scChoose', () => pickLocation('Where are they all going?', null, id => { S.spot = id; startView(); }));
@@ -79,7 +80,7 @@ function shoot() {
       let spot = S.spot;
       if (!spot && cold === 'Room' && r.suggest && r.suggest.dry) { const t = r.suggest.dry.find(x => loc(x.locId)); if (t) spot = t.locId; }
       const d = { supplier: r.company || r.brand || '', cat_no: r.cat_no || '', lot_no: r.lot_no || '', batch_no: r.batch_no || '', cas_no: r.cas_no || '', mol_wt: r.mol_wt || '',
-        amount: r.amount || '', purity: r.purity || '', expiry: r.expiry || '', sample_type: r.sample_type || r.type || '', sterile: yn(r.sterile), dnase_free: yn(r.dnase_free), wrapped: yn(r.wrapped),
+        amount: r.amount || '', purity: r.purity || '', expiry: r.expiry || '', sample_type: r.sample_type || r.type || '', sterile: yn(r.sterile), dnase_free: yn(r.dnase_free), wrapped: yn(r.wrapped), model_no: r.model_no || '', tc_treated: yn(r.tc_treated), cap: /vent/i.test(r.cap || '') ? 'Vented' : /plug/i.test(r.cap || '') ? 'Plug seal' : '',
         properties: [].concat(r.properties || []).join(', '), comment: '' };
       S.cur = { r, photos: [p1.full].concat(p2 ? [p2.full] : []), name: r.name || '', qty: Number(r.count) || 1, storage: cold, spot, match: null, d, from: {}, lookup: null };
       if (location.hash !== '#/add/scan') go('#/add/scan'); else review();
@@ -93,7 +94,7 @@ function lookup(force) {
   const c = S.cur; if (!c) return;
   keepAll();
   c.lookup = 'busy'; paintLookup();
-  call('api_lookupProduct', { cat: c.d.cat_no, lot: c.d.lot_no, name: c.name }).then(res => {
+  call('api_lookupProduct', { cat: c.d.cat_no || c.d.model_no, lot: c.d.lot_no, name: c.name }).then(res => {
     if (S.cur !== c) return;
     c.lookup = res;
     Object.keys(res.fields || {}).forEach(k => {
@@ -122,31 +123,43 @@ function review() {
     (c.match ? '' :
       '<label for="scName">Name</label><input id="scName" value="' + esc(c.name) + '">' +
       (gs.length ? '<div class="chips">' + gs.map(g => '<button type="button" data-act="scName" data-n="' + esc(g) + '">' + esc(g) + '</button>').join('') + '</div>' : '')) +
-    '<label>How many</label><div class="stepper"><button data-act="scQty" data-d="-1" aria-label="One less">−</button><b id="scQ">' + c.qty + '</b><button data-act="scQty" data-d="1" aria-label="One more">＋</button></div>' +
+    '<label for="scQ">How many</label><div class="stepper"><button data-act="scQty" data-d="-1" aria-label="One less">−</button><input id="scQ" class="qtyin" type="number" inputmode="numeric" min="0" step="1" value="' + c.qty + '" aria-label="How many: type a number"><button data-act="scQty" data-d="1" aria-label="One more">＋</button></div>' +
     (c.match ? '' :
       '<div class="sect"><span>Details</span><span>' + (miss ? miss + ' empty' : 'all filled') + '</span></div>' +
       '<div class="lk" id="lkMsg"></div>' +
       '<div class="dgrid">' + FIELDS.map(([k, lab]) => '<div class="df' + (c.d[k] ? (c.from[k] ? ' from' : '') : ' miss') + '"><label for="d_' + k + '">' + lab + '</label><div class="dfin"><input id="d_' + k + '" data-k="' + k + '" value="' + esc(c.d[k]) + '" placeholder="not visible"' + (k === 'expiry' ? ' inputmode="numeric"' : '') + '>' +
-        (k === 'cat_no' || k === 'lot_no' ? '<button type="button" class="lkbtn" data-act="scLookup" aria-label="Search the lab\'s records by ' + lab + '">🔎</button>' : '') + '</div></div>').join('') + '</div>' +
+        (k === 'cat_no' || k === 'model_no' || k === 'lot_no' ? '<button type="button" class="lkbtn" data-act="scLookup" aria-label="Search the lab\'s records by ' + lab + '">🔎</button>' : '') + '</div></div>').join('') + '</div>' +
       FLAGS.map(([k, lab]) => '<div class="flag"><span>' + lab + (c.from[k] ? ' <small class="fromtag">from records</small>' : '') + '</span><div class="seg3">' + ['Yes', 'No', ''].map(v => '<button type="button" data-act="scFlag" data-k="' + k + '" data-v="' + v + '" class="' + (c.d[k] === v ? 'on' : '') + '">' + (v || '?') + '</button>').join('') + '</div></div>').join('') +
+      '<div class="flag"><span>Cap' + (c.from.cap ? ' <small class="fromtag">from records</small>' : '') + '</span><div class="seg3">' + [['Plug seal', 'Plug'], ['Vented', 'Vented'], ['', '?']].map(([v, t]) => '<button type="button" data-act="scFlag" data-k="cap" data-v="' + v + '" class="' + ((c.d.cap || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
       '<label for="d_properties">Other properties</label><input id="d_properties" data-k="properties" value="' + esc(c.d.properties) + '" placeholder="e.g. Non-pyrogenic, Low retention, Filtered">' +
       '<label for="d_comment">Comment</label><input id="d_comment" data-k="comment" value="' + esc(c.d.comment) + '" placeholder="optional">' +
       '<div class="sect"><span>Where it goes</span></div>' +
       '<div class="seg">' + ['Room'].concat(COLD).map(s => '<button data-act="scTemp" data-s="' + s + '" class="' + (s === c.storage ? 'on' : '') + '">' + tempLabel(s) + '</button>').join('') + '</div>' +
       (c.storage === 'Room' ? '<button class="opt' + (l ? ' on' : '') + '" data-act="scWhere" style="margin-top:10px">' + (l ? thumbHtml(locPhoto(l), '🗄') + '<div style="text-align:left"><b>📍 ' + esc(l.name) + '</b><div class="muted small">' + esc(l.area) + ' · tap to change</div></div>' : '<div class="thumb">📍</div><b>Choose a drawer / shelf</b>') + '</button>' +
-        '<div class="hint" style="margin-top:6px">After saving, put it there and scan that drawer\'s QR label to confirm.</div>'
+        sugHtml(c) +
+        '<div class="hint" style="margin-top:6px">Saved as NOT PHYSICALLY PRESENT. Next: print its QR label, stick it on, then scan the drawer\'s label and the item\'s.</div>'
         : '<div class="hint">Goes to SUPPLY_SHEET and the Data Matrix, which gives it a box position.</div>')) +
     '<div class="row" style="margin-top:12px"><button class="sec" data-act="scSkip">Skip</button><button class="green" data-act="scSave">✓ Save</button></div>' + doneList());
   paintLookup();
 }
+/** Spots whose description or contents match words in this item (never "recently used"). */
+function sugHtml(c) {
+  const s = ((c.r.suggest && c.r.suggest.dry) || []).filter(x => loc(x.locId) && x.locId !== c.spot).slice(0, 3);
+  if (!s.length) return '';
+  return '<div class="sugs"><div class="muted small">⭐ Matching drawers / shelves:</div>' + s.map(x => { const l = loc(x.locId);
+    return '<button class="sug1" data-act="scSug" data-id="' + esc(x.locId) + '"><b>' + esc(shortN(l)) + '</b> <span class="muted small">' + esc(areaShort(l.area)) + '</span>' +
+      (x.why ? '<div class="muted small">' + esc(x.why) + '</div>' : '') + '</button>'; }).join('') + '</div>';
+}
+act('scSug', d => { keepAll(); S.cur.spot = d.id; review(); });
 function keepAll() {
   const c = S.cur; if (!c) return;
   if ($('scName')) c.name = $('scName').value.trim();
+  if ($('scQ')) c.qty = Math.max(0, parseInt($('scQ').value, 10) || 0);
   $$('[data-k]', $('main')).forEach(inp => { if (inp.tagName !== 'INPUT') return; const k = inp.dataset.k, v = inp.value.trim(); if (v !== (c.d[k] || '')) { c.d[k] = v; c.edited = c.edited || {}; c.edited[k] = 1; delete c.from[k]; } });
 }
 act('scMatch', d => { keepAll(); S.cur.match = d.id || null; review(); });
 act('scName', d => { keepAll(); S.cur.name = d.n; review(); });
-act('scQty', d => { keepAll(); S.cur.qty = Math.max(0, S.cur.qty + Number(d.d)); $('scQ').textContent = S.cur.qty; });
+act('scQty', d => { keepAll(); S.cur.qty = Math.max(0, S.cur.qty + Number(d.d)); $('scQ').value = S.cur.qty; });
 act('scTemp', d => { keepAll(); S.cur.storage = d.s; review(); });
 act('scFlag', d => { keepAll(); S.cur.d[d.k] = d.v; delete S.cur.from[d.k]; review(); });
 act('scLookup', () => lookup(true));
@@ -172,68 +185,53 @@ function save() {
       if (!c.spot) { toast('Choose where it goes'); return pickLocation('Where does it go?', null, id => { c.spot = id; review(); }, c.name); }
       const id = newItemId();
       change('api_addItem', { id, locId: c.spot, place: true, item: c.name, description: desc, qty: c.qty, photos, who: WHO, company: d.supplier, cat_no: d.cat_no, amount: d.amount, tags: r.tags || '', d, note: 'Scan new items' });
-      S.done.push({ name: c.name, qty: c.qty, where: 'Waiting: put in ' + shortN(loc(c.spot)) + ' and scan its label' });
+      S.done.push({ name: c.name, qty: c.qty, id, where: 'NOT PHYSICALLY PRESENT · goes in ' + shortN(loc(c.spot)) });
       S.cur = null;
       placeNow(id);
     } else {
       const entry = { name: c.name, qty: c.qty, where: tempLabel(c.storage) + ' · sending…' };
       S.done.push(entry);
-      call('api_addCold', { storage: c.storage, name: c.name, company: d.supplier, cat_no: d.cat_no, lot_no: d.lot_no, amount: d.amount,
+      const cid = newItemId();
+      call('api_addCold', { id: cid, d, storage: c.storage, name: c.name, company: d.supplier, cat_no: d.cat_no, lot_no: d.lot_no, amount: d.amount,
         comment: [desc, d.expiry && 'Exp ' + d.expiry, d.comment].filter(Boolean).join(' · '), kind: 'Reagent', type: d.sample_type, form: r.form || '', vials: String(c.qty),
         cas_no: d.cas_no, purity: d.purity, mol_wt: d.mol_wt, batch_no: d.batch_no, photos, who: WHO }, { timeout: 120000 })
-        .then(() => { entry.where = tempLabel(c.storage) + ' · sent to SUPPLY_SHEET / Data Matrix'; }).catch(e => { entry.where = '⚠️ Not saved: ' + e.message; toast('⚠️ ' + c.name + ' was not saved: ' + e.message); });
+        .then(() => refresh()).then(() => { entry.where = tempLabel(c.storage) + ' · NOT PHYSICALLY PRESENT · sent to SUPPLY_SHEET / Data Matrix'; entry.id = cid; if (location.hash === '#/add/scan' && !S.cur) startView(); }).catch(e => { entry.where = '⚠️ Not saved: ' + e.message; toast('⚠️ ' + c.name + ' was not saved: ' + e.message); });
       toast('✅ Saved ' + c.name);
       S.cur = null; startView();
     }
   });
 }
 
-/* ---------- put it away: scan the drawer's label to confirm ---------- */
+/* ---------- put it away: print the label, stick it on, scan the spot, scan the item ---------- */
 function placeNow(id) {
   const i = item(id), l = i && loc(targetOf(i));
   if (!i || !l) return S ? startView() : go('#/inbox');
-  const dn = l.name.split(' · ')[0], printed = PRINTED.has(id);
+  if (!notPresent(i)) { toast('✅ ' + i.item + ' is already PHYSICALLY PRESENT'); return go('#/item/' + id, true); }
+  const dn = shortN(l), d = i.d || {}, printed = !!d.printed_at || PRINTED.has(id);
   frame('add', 'Put it away', 1);
-  main('<div class="card pad"><h2 style="margin:0 0 2px">' + esc(i.item) + '</h2><p class="muted small" style="margin:0 0 12px">Goes in <b>' + esc(dn) + '</b> · ' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + '</p>' +
+  main('<div class="card pad"><h2 style="margin:0 0 2px">' + esc(i.item) + '</h2><p class="small" style="margin:0 0 4px"><span class="npp">⛔ NOT PHYSICALLY PRESENT</span></p><p class="muted small" style="margin:0 0 12px">Assigned to <b>' + esc(dn) + '</b> · ' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + '</p>' +
     '<div class="steps">' +
-    '<div class="step' + (printed ? ' done' : '') + '"><span class="sn">' + (printed ? '✓' : '1') + '</span><div><b>Print its QR label</b><div class="muted small">On the Zebra. One label for this item.</div>' +
-      '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="printLbl" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + '&print=1" target="_blank">🖨 ' + (printed ? 'Print again' : 'Print label') + '</a></div></div>' +
+    '<div class="step' + (printed ? ' done' : '') + '"><span class="sn">' + (printed ? '✓' : '1') + '</span><div><b>Print its QR label</b><div class="muted small">' + (d.printed_at ? 'Label already printed ' + esc(d.printed_at) + (d.printed_by ? ' by ' + esc(d.printed_by) : '') + '.' : printed ? 'Sent to the printer.' : 'On the Zebra. One label for this item.') + '</div>' +
+      '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="printLbl" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + (printed ? '' : '&print=1') + '" target="_blank">🖨 ' + (printed ? 'Print again…' : 'Print label') + '</a></div></div>' +
     '<div class="step' + (printed ? '' : ' dim') + '"><span class="sn">2</span><div><b>Stick it on the item</b><div class="muted small">Somewhere flat and easy to scan.</div></div></div>' +
-    '<div class="step' + (printed ? '' : ' dim') + '"><span class="sn">3</span><div><b>Put it in ' + esc(dn) + ' and scan the drawer\'s QR</b><div class="muted small">It only counts as there once that label is scanned.</div></div></div>' +
-    '</div><button class="bigbtn" data-act="placeScan">⌗ Scan ' + esc(dn) + '\'s label</button></div>' +
+    '<div class="step' + (printed ? '' : ' dim') + '"><span class="sn">3</span><div><b>At ' + esc(dn) + ': scan its label, then the item\'s label</b><div class="muted small">The status changes to PHYSICALLY PRESENT the moment the item\'s label is read.</div></div></div>' +
+    '</div><button class="bigbtn" data-act="placeScan" data-loc="' + esc(l.id) + '" data-i="' + esc(id) + '">⌗ Scan ' + esc(dn) + '\'s label</button></div>' +
     (S ? '<button class="sec full" data-act="placeLater">Scan the next item first (put this away later)</button>' +
-      '<p class="muted small center">Doing a whole delivery? Scan everything first, then More › Print item labels prints them all. Scan an item\'s label later to see where it goes.</p>' : ''));
+      '<p class="muted small center">Doing a whole delivery? Scan everything first, then More › Print item labels prints them all. Then at each drawer: scan its label › Physically enter item › scan each item.</p>' : ''));
 }
 const PRINTED = new Set();
-act('printLbl', (d, el) => { window.open(el.href, '_blank'); PRINTED.add(d.id); setTimeout(() => placeNow(d.id), 300); });
+act('printLbl', (d, el) => { window.open(el.href, '_blank'); PRINTED.add(d.id); setTimeout(() => { if (location.hash === '#/place/' + d.id || location.hash === '#/add/scan') placeNow(d.id); }, 300); });
 route('/place/([^/]+)', placeNow, { depth: 1 });
 act('placeLater', () => shoot());
-act('placeScan', () => scanLabel(id => placeAt(id, () => (S && location.hash === '#/add/scan' ? startView() : null))));
-
-/** A drawer label was scanned: confirm every waiting item meant for it; offer to use it for the others. */
-export function placeAt(id, then) {
-  const w = waiting(), mine = w.filter(i => targetOf(i) === id), l = loc(id);
-  if (mine.length) {
-    needName(() => {
-      mine.forEach(i => change('api_moveItem', { itemId: i.id, toLoc: id, who: WHO, scanned: true }));
-      toast('✅ Placed in ' + shortN(l) + ': ' + mine.map(i => i.item).join(', '));
-      if (S) S.done.forEach(d => { if (mine.some(i => i.item === d.name)) d.where = '✓ In ' + shortN(l); });
-      if (then) then(); else go('#/loc/' + id);
-    });
-    return true;
+const afterPlace = () => (S && location.hash.indexOf('#/add/scan') === 0 ? startView() : S ? go('#/add/scan') : null);
+/** From "Put it away": scan the spot's label; the right spot goes straight to scanning the item (no menu needed). */
+act('placeScan', d => scanLabel(sid => {
+  const want = d.loc, l = loc(want);
+  if (want && sid !== want) {
+    return sheet('<h3>This is ' + esc(shortN(loc(sid))) + '</h3><div class="hint">' + (d.i ? esc((item(d.i) || {}).item || 'This item') + ' is' : 'These items are') + ' assigned to <b>' + esc(shortN(l)) + '</b>. Go to ' + esc(shortN(l)) + ' and scan its label.</div>' +
+      '<button class="full" data-act="placeScan" data-loc="' + esc(want) + '" data-i="' + esc(d.i || '') + '">⌗ Scan again</button>');
   }
-  if (!w.length) return false;
-  sheet('<h3>This is ' + esc(shortN(l)) + '</h3><p class="muted">The waiting items were meant for another spot:</p>' +
-    w.map(i => '<div class="card flexrow"><div style="flex:1"><b>' + esc(i.item) + '</b><div class="muted small">Meant for ' + esc((loc(targetOf(i)) || {}).name || '?') + '</div></div>' +
-      '<button class="sm" data-act="placeHere" data-id="' + esc(i.id) + '" data-to="' + esc(id) + '">Put here instead</button></div>').join('') +
-    '<button class="sec full" data-act="placeScan">⌗ Scan a different label</button>');
-  return true;
-}
-act('placeHere', (d, el) => needName(() => {
-  change('api_moveItem', { itemId: d.id, toLoc: d.to, who: WHO, scanned: true });
-  toast('✅ Placed in ' + shortN(loc(d.to)));
-  el.closest('.card').remove();
-  if (!document.querySelector('#sheet [data-act="placeHere"]')) { closeSheet(); if (S && location.hash === '#/add/scan') startView(); }
+  enterAt(sid, { expect: d.i || '', after: d.i ? afterPlace : null });
 }));
 
 act('scanNew', () => { S = { spot: '', done: [], cur: null }; go('#/add/scan'); });

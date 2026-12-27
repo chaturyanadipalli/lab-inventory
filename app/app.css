@@ -371,3 +371,25 @@ html.big nav button { font-size:12.5px; }
 .step.done .sn { background: #16a34a; }
 .step.dim { opacity: .55; }
 .step .btn { margin-top: 8px; display: inline-block; }
+
+/* physical entry */
+.npp { display:inline-block; background:#fee2e2; color:#991b1b; font-weight:800; font-size:12px; padding:3px 8px; border-radius:8px; letter-spacing:.2px; }
+.pp { display:inline-block; background:#dcfce7; color:#166534; font-weight:800; font-size:12px; padding:3px 8px; border-radius:8px; letter-spacing:.2px; }
+.stline { margin:8px 0; }
+.nppbox { background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:12px; margin-bottom:12px; display:grid; gap:6px; }
+.nppbox button { justify-self:start; }
+.it.npi { outline:3px dashed #ef4444; outline-offset:-3px; }
+.it.npi::after { content:'NOT PRESENT'; position:absolute; top:4px; left:4px; background:#ef4444; color:#fff; font-size:9px; font-weight:800; padding:1px 5px; border-radius:6px; }
+.menu3 { display:grid; gap:10px; margin:12px 0; }
+.big3 { display:flex; align-items:center; gap:12px; text-align:left; padding:16px; border-radius:16px; font-size:16px; background:var(--card, #fff); color:inherit; border:2px solid #e5e7eb; }
+.big3.green { background:#0f766e; color:#fff; border-color:#0f766e; }
+.big3 .i { font-size:28px; } .big3 small { display:block; font-weight:500; opacity:.85; font-size:12.5px; margin-top:2px; }
+.okbox { background:#dcfce7; color:#166534; border-radius:12px; padding:10px 12px; font-weight:700; margin:8px 0; }
+.scanlist { font-size:13px; font-weight:500; max-width:420px; opacity:.95; }
+.scanok { color:#86efac; font-weight:800; } .scanbad { color:#fca5a5; font-weight:800; }
+.qtyin { width:120px; text-align:center; font-size:26px; font-weight:800; border:2px solid #e5e7eb; border-radius:12px; padding:6px; }
+.sugs { display:grid; gap:6px; margin-top:8px; }
+.sug1 { text-align:left; padding:10px 12px; border-radius:12px; border:1px solid #e5e7eb; background:var(--card, #fff); color:inherit; }
+/* one big scanning window everywhere */
+.scanner .frame, .scanner .frame.any { width:min(88vw,520px); height:min(56vh,460px); aspect-ratio:auto; box-shadow:0 0 0 100vmax rgba(0,0,0,.30); }
+.it.npi { position:relative; }

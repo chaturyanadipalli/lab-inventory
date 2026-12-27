@@ -142,6 +142,48 @@ export function scanLabel(then) {
   }).catch(e => { if (e.message === 'closed') return; stopScan(); toast('Camera blocked. Allow camera access for this site, or pick a photo.'); scanFromPhoto(then); });
 }
 
+/* ---------- an item's own QR label (lab.m8.ink/?item=I…) ---------- */
+export const itemIdOf = txt => { const m = /[?&]item=([A-Za-z0-9_\-]+)/.exec(String(txt || '')); return m ? m[1] : ''; };
+/**
+ * Live scanner for item QR labels. onItem(itemId) may return { msg, ok } to keep the camera open for the next item,
+ * or nothing to close it. opts: { title, list: () => html shown under the camera, done: label of the finish button }
+ */
+export function scanItem(onItem, opts) {
+  opts = opts || {};
+  const me = overlay('<video playsinline muted autoplay></video><div class="frame"></div>' +
+    '<div class="scantop"><button class="iconbtn" data-x aria-label="Close">✕</button><span>' + esc(opts.title || 'Scan the QR label on the item') + '</span></div>' +
+    '<div class="scanbot"><div data-msg>Starting camera…</div><div class="scanlist" data-list>' + (opts.list ? opts.list() : '') + '</div>' +
+    (opts.done ? '<button class="sec" data-x2>' + esc(opts.done) + '</button>' : '') + '</div>');
+  const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]'), list = el.querySelector('[data-list]');
+  el.querySelector('[data-x]').onclick = stopScan;
+  if (el.querySelector('[data-x2]')) el.querySelector('[data-x2]').onclick = () => { stopScan(); if (opts.onDone) opts.onDone(); };
+  if (!hasCam()) { msg.textContent = 'No camera on this device.'; return; }
+  let lastId = '', lastT = 0;
+  Promise.all([qrReader(), openCam(me, v, [1280, 720])]).then(([read]) => {
+    msg.textContent = 'Point at the item\'s QR label, it scans by itself';
+    let busyRead = false;
+    const tick = async () => {
+      if (!me.on) return;
+      requestAnimationFrame(tick);
+      const t = Date.now(); if (busyRead || t - me.last < 120 || v.readyState < 2 || !v.videoWidth) return;
+      me.last = t; busyRead = true;
+      try {
+        const txt = await read(v);
+        if (!txt || !me.on) return;
+        const id = itemIdOf(txt);
+        if (!id) { msg.textContent = loc(labelId(txt)) ? 'That is a drawer or shelf label. Scan the label on the item.' : 'That QR is not an item label'; return; }
+        if (id === lastId && t - lastT < 2500) return;          // the same label still in view
+        lastId = id; lastT = t; vibrate();
+        const r = onItem(id);
+        if (!r) { stopScan(); return; }
+        msg.innerHTML = '<span class="' + (r.ok ? 'scanok' : 'scanbad') + '">' + esc(r.msg) + '</span>';
+        if (opts.list) list.innerHTML = opts.list();
+      } catch (e) { /* keep trying */ } finally { busyRead = false; }
+    };
+    tick();
+  }).catch(e => { if (e.message === 'closed') return; stopScan(); toast('Camera blocked. Allow camera access for this site.'); });
+}
+
 /* ---------- product barcodes (1D and 2D, GS1) ---------- */
 export const loadZXing = () => (window.ZXing ? Promise.resolve() : loadScript(ZXING));
 let BC = null;
