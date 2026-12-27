@@ -168,7 +168,7 @@ function places() {
   main('<button class="bigscan" data-act="scan" style="margin-top:0"><span class="e">⌗</span><div><b>Scan a drawer or shelf label</b><span>Or tap an area on the map</span></div></button>' +
     '<div class="map" id="pm" style="margin-top:10px">' + mapSvg() + '</div>' +
     (other.length ? '<div class="sect"><span>Other areas</span></div>' + other.map(a => '<button class="card loc" data-go="' + esc(areaHash(a)) + '"><div class="thumb">🗂</div><div class="t"><b>' + esc(a || 'No area') + '</b></div><span class="pill">›</span></button>').join('') : '') +
-    '<div class="row" style="margin-top:14px"><button class="sec" data-go="#/places/list">☰ List view</button><button class="sec" data-act="newLoc">＋ New spot</button></div>' +
+    '<div class="row" style="margin-top:14px"><button class="sec" data-go="#/places/list">☰ List view</button><button class="sec" data-act="newLoc" data-t="Drawer">＋ Create drawer</button><button class="sec" data-act="newLoc" data-t="Shelf">＋ Create shelf</button></div>' +
     '<div class="row" style="margin-top:8px"><a class="btn sec" href="labels.html" target="_blank">🖨 Print QR labels</a></div>');
   bindMap($('pm'));
 }
@@ -226,7 +226,7 @@ function area(a, litId) {
 }
 
 act('tab', d => { localStorage.setItem('labTab', d.t); list(); });
-act('newLoc', () => newLocation(id => go('#/loc/' + id)));
+act('newLoc', d => newLocation(id => go('#/loc/' + id), d.t));
 act('scan', () => import('./scanner.js').then(m => m.openScanner()));
 
 route('/places', places, { live: true });

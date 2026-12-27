@@ -8,14 +8,18 @@ import { scanAny } from '../camera.js';
 import { findCard } from './parts.js';
 import { lensOnFile } from './lens.js';
 import { addWithBarcode } from './add.js';
-import { placeAt } from './scan.js';
+import { spotMenu } from './physical.js';
+import { addFromPhoto } from './scan.js';
+import { startAdd } from './add.js';
 
 export function openScanner() {
   scanAny({
-    label: id => { if (!placeAt(id)) go('#/loc/' + id); },
+    label: id => spotMenu(id),
     item: id => go('#/item/' + id),
     barcode: showBarcode,
-    photo: f => lensOnFile({ mode: 'find' }, f)
+    photo: f => lensOnFile({ mode: 'find' }, f),
+    add: f => addFromPhoto(f),
+    type: () => startAdd({})
   });
 }
 

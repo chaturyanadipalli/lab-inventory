@@ -324,17 +324,21 @@ export function scanAny(h) {
   if (!hasCam()) return pickFile(true).then(f => h.photo(f)).catch(() => {});
   const me = overlay('<video playsinline muted autoplay></video><div class="frame any"></div>' +
     '<div class="scantop"><button class="iconbtn" data-x aria-label="Close">✕</button><span>Scan</span></div>' +
-    '<div class="scanbot"><div class="scanmodes"><span>⌗ Drawer label</span><span>▮▮▮ Barcode</span><span>📸 Anything else</span></div>' +
+    '<div class="scanbot"><div class="scanmodes"><span>⌗ Drawer / shelf label</span><span>🏷 Item label</span><span>▮▮▮ Barcode</span></div>' +
     '<div data-msg>Starting camera…</div>' +
-    '<div class="shutrow"><button class="ghostdark" data-ph aria-label="Use a saved photo">🖼</button><button class="shutter" data-shut aria-label="What is this? Take a photo for the AI"></button><span class="shutlbl">What is<br>this?</span></div></div>');
+    (h.add ? '<div class="scanacts"><button class="ghostdark" data-find>🔎 What is this?</button><button class="ghostdark" data-type>✎ Type it in</button></div>' : '') +
+    '<div class="shutrow"><button class="ghostdark" data-ph aria-label="Use a saved photo">🖼</button><button class="shutter" data-shut aria-label="' + (h.add ? 'Add a new item: take photo 1 of 2' : 'What is this? Take a photo for the AI') + '"></button><span class="shutlbl">' + (h.add ? 'Add a<br>new item' : 'What is<br>this?') + '</span></div></div>');
   const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]');
   el.querySelector('[data-x]').onclick = stopScan;
   el.querySelector('[data-ph]').onclick = () => { stopScan(); pickFile(false).then(f => h.photo(f)).catch(() => {}); };
-  el.querySelector('[data-shut]').onclick = () => {
+  const grab = then => {
     if (!v.videoWidth) return;
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-    c.toBlob(b => { stopScan(); h.photo(new File([b], 'photo.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+    c.toBlob(b => { stopScan(); then(new File([b], 'photo.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
   };
+  el.querySelector('[data-shut]').onclick = () => grab(h.add || h.photo);
+  if (el.querySelector('[data-find]')) el.querySelector('[data-find]').onclick = () => grab(h.photo);
+  if (el.querySelector('[data-type]')) el.querySelector('[data-type]').onclick = () => { stopScan(); h.type(); };
   Promise.all([anyReader(), openCam(me, v, [1920, 1080])]).then(([read]) => {
     msg.textContent = 'Point at a label or barcode, it scans by itself';
     let reading = false;

@@ -3,119 +3,195 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Item labels</title>
+<title>Print item labels</title>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<!-- One label per page, for a Zebra (or any roll label printer). Print with the Zebra's driver, scale 100% / "Actual size", no margins. -->
-<style id="pg">@page { size: 1.5in 1.5in; margin: 0; }</style>
+<!-- One label per page, for a Zebra (or any roll label printer). Print with the Zebra's driver: same label size, Scale 100% / "Actual size", no margins. -->
+<style id="pg">@page { size: 4in 2in; margin: 0; }</style>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #e5e7eb; color: #000; }
-  .bar { position: sticky; top: 0; z-index: 2; padding: 12px 16px; background: #0f766e; color: #fff; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .bar select, .bar input, .bar button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 0; }
-  .bar button { background: #fff; color: #0f766e; font-weight: 700; cursor: pointer; }
-  .tip { flex-basis: 100%; font-size: 13px; opacity: .9; }
-  #labels { display: flex; flex-wrap: wrap; gap: 14px; padding: 16px; justify-content: center; }
-  .lbl { width: var(--w); height: var(--h); background: #fff; overflow: hidden; display: flex; padding: 0.06in; gap: 0.06in; }
-  .qr { flex: none; } .qr img, .qr canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-  .tx { min-width: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }
-  .n { font-weight: 800; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
-  .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* square: QR on top, text under it */
-  .sq .lbl { flex-direction: column; align-items: center; text-align: center; }
-  .sq .qr { width: calc(var(--h) * .56); height: calc(var(--h) * .56); }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #eef2f4; color: #111; }
+  .panel { position: sticky; top: 0; z-index: 2; background: #0f766e; color: #fff; padding: 14px 16px; display: grid; gap: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .panel h1 { margin: 0; font-size: 19px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 14px; align-items: end; }
+  .f { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+  .f select, .f input[type=text], .f input:not([type]) { font: inherit; font-size: 15px; font-weight: 500; padding: 8px 10px; border-radius: 9px; border: 0; width: 100%; color: #111; }
+  .f input[type=range] { width: 100%; accent-color: #fff; }
+  .f output { font-weight: 800; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: rgba(255,255,255,.18); border-radius: 16px; padding: 4px 6px 4px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  .chip button { border: 0; background: rgba(255,255,255,.25); color: #fff; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; font-weight: 800; line-height: 1; }
+  .go { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #printBtn { font: inherit; font-size: 17px; font-weight: 800; padding: 10px 26px; border-radius: 10px; border: 0; background: #fff; color: #0f766e; cursor: pointer; }
+  #n { font-weight: 700; } #msg { font-weight: 800; color: #fde68a; }
+  .tip { font-size: 12.5px; opacity: .9; }
+  #labels { display: flex; flex-wrap: wrap; gap: 18px; padding: 20px; justify-content: center; }
+  .lw { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .lbl { width: var(--w); height: var(--h); background: #fff; overflow: hidden; display: flex; padding: 0.08in; gap: 0.1in; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  .qr { flex: none; width: var(--qr); height: var(--qr); } .qr img, .qr canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .tx { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; line-height: 1.12; font-size: var(--fs); }
+  .n { font-weight: 800; font-size: 1.22em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; margin-bottom: .12em; }
+  .l { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .w { font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: .1em; }
+  .id { font-size: .8em; opacity: .75; }
+  .sq .lbl { flex-direction: column; align-items: center; text-align: center; gap: 0.03in; }
   .sq .tx { width: 100%; align-items: center; }
-  .sq .n { font-size: 7pt; -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
-  .sq .l, .sq .w { font-size: 6pt; max-width: 100%; }
-  /* wide: QR on the left */
   .wd .lbl { flex-direction: row; align-items: center; }
-  .wd .qr { width: calc(var(--h) - 0.12in); height: calc(var(--h) - 0.12in); }
-  .wd .n { font-size: 8pt; } .wd .l, .wd .w { font-size: 6.5pt; }
-  .big .n { font-size: 11pt; } .big .l, .big .w { font-size: 9pt; }
+  .note { max-width: 4in; font-size: 13px; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 6px 10px; text-align: center; }
+  .note button { margin-top: 4px; font: inherit; font-weight: 700; padding: 4px 12px; border-radius: 6px; border: 1px solid #b45309; background: #fff; cursor: pointer; }
+  .lw.skip .lbl { opacity: .35; }
+  .empty { text-align: center; color: #555; max-width: 520px; }
   @media print {
-    body { background: #fff; } .bar { display: none; }
-    #labels { display: block; padding: 0; }
-    .lbl { break-after: page; page-break-after: always; }
-    .lbl:last-child { break-after: auto; page-break-after: auto; }
+    body { background: #fff; } .panel, .note { display: none !important; }
+    #labels { display: block; padding: 0; } .lw { display: block; } .lw.skip { display: none !important; }
+    .lbl { box-shadow: none; }
+    .lw { break-after: page; page-break-after: always; } .lw.last { break-after: auto; page-break-after: auto; }
   }
 </style>
 </head>
-<body class="sq">
-<div class="bar">
-  <b>🖨 Item labels</b>
-  <select id="size">
-    <option value="1.5x1.5">1.5 × 1.5 in (square)</option>
-    <option value="2x1">2 × 1 in</option>
-    <option value="2.25x1.25">2.25 × 1.25 in</option>
-    <option value="3x2">3 × 2 in</option>
-    <option value="4x2">4 × 2 in</option>
-  </select>
-  <select id="which">
-    <option value="ids">These items</option>
-    <option value="today">Everything scanned today</option>
-    <option value="week">Scanned in the last 7 days</option>
-  </select>
-  <input id="q" placeholder="Filter by name, drawer, lot…">
-  <button onclick="window.print()">Print</button>
-  <span id="n"></span>
-  <div class="tip">On the Zebra: pick the same label size in its printer settings, Scale 100% (Actual size), Margins none. One label per item.</div>
+<body class="wd">
+<div class="panel">
+  <h1>🖨 Print item labels</h1>
+  <div class="grid">
+    <label class="f">Label size
+      <select id="size">
+        <option value="4x2">4 × 2 in</option>
+        <option value="3x2">3 × 2 in</option>
+        <option value="2.25x1.25">2.25 × 1.25 in</option>
+        <option value="2x1">2 × 1 in</option>
+        <option value="1.5x1.5">1.5 × 1.5 in (square)</option>
+      </select></label>
+    <label class="f">Text size <output id="fsV"></output><input type="range" id="fs" min="6" max="24" step="0.5"></label>
+    <label class="f">QR size <output id="qrV"></output><input type="range" id="qr" min="40" max="100" step="2"></label>
+    <label class="f">Which labels
+      <select id="which">
+        <option value="pick">Items I pick</option>
+        <option value="today">Everything added today</option>
+        <option value="week">Added in the last 7 days</option>
+        <option value="npp">Everything NOT PHYSICALLY PRESENT</option>
+      </select></label>
+  </div>
+  <div class="grid">
+    <label class="f">Add an item to print
+      <select id="add"><option value="">Choose an item…</option></select></label>
+    <label class="f">Search the list<input id="q" placeholder="name, drawer, lot…"></label>
+    <label class="f">Your name (recorded as who printed)<input id="who" placeholder="Your name"></label>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="go"><button id="printBtn">Print</button><span id="n"></span><span id="msg"></span></div>
+  <div class="tip">On the Zebra: choose the same label size in the printer settings, Scale 100% (Actual size), Margins none. One label per item. Already printed labels are skipped unless you say to print them again.</div>
 </div>
-<div id="labels"><p>Loading…</p></div>
+<div id="labels"><p class="empty">Loading…</p></div>
 <script>
 var APP_URL = location.origin + location.pathname.replace(/[^\/]*$/, '');
-var ITEMS = [], LOCS = {}, qs = new URLSearchParams(location.search);
-var IDS = (qs.get('ids') || '').split(',').filter(Boolean);
+var SIZES = { '4x2': [4, 2, 14, 92], '3x2': [3, 2, 12, 88], '2.25x1.25': [2.25, 1.25, 8.5, 92], '2x1': [2, 1, 8, 92], '1.5x1.5': [1.5, 1.5, 8, 54] };
+var ITEMS = [], LOCS = {}, CUR = [], AGAIN = {}, qs = new URLSearchParams(location.search);
+var PICK = (qs.get('ids') || '').split(',').filter(Boolean);
+var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function day(s) { return String(s || '').slice(0, 10); }
 function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function notPresent(i) { var s = String((i.d && i.d.status) || ''); return s === 'NOT PHYSICALLY PRESENT' || /^Waiting/i.test(s); }
 function place(i) {
-  var id = i.locId || (/^GO:(.+)/.exec(i.hint || '') || [])[1], l = LOCS[id];
+  var l = LOCS[i.locId];
   if (!l) return '';
   var a = String(l.area || '').replace(/^Lab\s+/i, '').replace(/\s+/g, '');
-  return String(l.name || l.id).split(' · ')[0] + (a && !/^shelves$/i.test(a) ? '_' + a : '');
+  return String(l.name || l.id).split(' · ')[0] + (a && !/^(shelves|coldstorage)$/i.test(a) ? '_' + a : '');
 }
 function pick() {
-  var w = document.getElementById('which').value, q = document.getElementById('q').value.toLowerCase(), since = '';
+  var w = $('which').value, q = $('q').value.toLowerCase(), since = '';
   if (w === 'today') since = ymd(new Date());
   if (w === 'week') since = ymd(new Date(Date.now() - 6 * 864e5));
   return ITEMS.filter(function (i) {
     var d = i.d || {};
-    if (w === 'ids' ? IDS.indexOf(i.id) < 0 : (day(d.added || i.updated) < since)) return false;
-    return !q || [i.item, place(i), d.lot_no, d.cat_no, d.supplier].join(' ').toLowerCase().indexOf(q) >= 0;
+    if (w === 'pick' && PICK.indexOf(i.id) < 0) return false;
+    if ((w === 'today' || w === 'week') && day(d.added || i.updated) < since) return false;
+    if (w === 'npp' && !notPresent(i)) return false;
+    return !q || [i.item, place(i), d.lot_no, d.cat_no, d.model_no, d.supplier].join(' ').toLowerCase().indexOf(q) >= 0;
   });
 }
-function render() {
-  var s = document.getElementById('size').value.split('x'), w = +s[0], h = +s[1];
-  document.getElementById('pg').textContent = '@page { size: ' + w + 'in ' + h + 'in; margin: 0; }';
-  document.body.className = (w === h ? 'sq' : 'wd') + (h >= 2 ? ' big' : '');
-  document.body.style.setProperty('--w', w + 'in'); document.body.style.setProperty('--h', h + 'in');
-  var list = pick();
-  document.getElementById('labels').innerHTML = list.map(function (i, k) {
-    var d = i.d || {}, cl = [d.cat_no && 'Cat ' + d.cat_no, d.lot_no && 'Lot ' + d.lot_no].filter(Boolean).join(' · '),
-      ex = [d.expiry && 'Exp ' + d.expiry, d.sterile === 'Yes' && 'Sterile'].filter(Boolean).join(' · '), p = place(i);
-    return '<div class="lbl"><div class="qr" id="qr' + k + '"></div><div class="tx"><div class="n">' + esc(i.item) + '</div>' +
-      (cl ? '<div class="l">' + esc(cl) + '</div>' : '') + (ex ? '<div class="l">' + esc(ex) + '</div>' : '') +
-      '<div class="w">' + esc(p ? '📍 ' + p : i.id) + '</div></div></div>';
-  }).join('') || '<p>No items match. ' + (IDS.length ? '' : 'Pick "Everything scanned today" above, or open this page from an item in the app.') + '</p>';
-  list.forEach(function (i, k) { new QRCode(document.getElementById('qr' + k), { text: APP_URL + '?item=' + encodeURIComponent(i.id), width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M }); });
-  document.getElementById('n').textContent = list.length + ' label' + (list.length === 1 ? '' : 's');
+function printable() { return CUR.filter(function (i) { return !(i.d && i.d.printed_at) || AGAIN[i.id]; }); }
+function say(t) { $('msg').textContent = t; }
+function fillDropdown() {
+  var list = ITEMS.slice().sort(function (a, b) { return String(a.item).localeCompare(String(b.item)); });
+  $('add').innerHTML = '<option value="">Choose an item… (' + list.length + ')</option>' + list.map(function (i) {
+    return '<option value="' + esc(i.id) + '">' + esc(i.item + (place(i) ? '  ·  ' + place(i) : '') + (i.d && i.d.printed_at ? '  ·  printed' : '')) + '</option>';
+  }).join('');
 }
-document.getElementById('which').value = IDS.length ? 'ids' : (qs.get('since') === 'week' ? 'week' : 'today');
-if (qs.get('size')) document.getElementById('size').value = qs.get('size');
-try { var saved = localStorage.getItem('itemLabelSize'); if (saved && !qs.get('size')) document.getElementById('size').value = saved; } catch (e) {}
-document.getElementById('size').onchange = function () { try { localStorage.setItem('itemLabelSize', this.value); } catch (e) {} render(); };
-document.getElementById('which').onchange = render;
-document.getElementById('q').oninput = render;
+function chips() {
+  $('chips').innerHTML = $('which').value !== 'pick' ? '' : PICK.map(function (id) {
+    var i = ITEMS.find(function (x) { return x.id === id; });
+    return i ? '<span class="chip">' + esc(i.item) + '<button data-rm="' + esc(id) + '" aria-label="Remove">×</button></span>' : '';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rm]'), function (b) { b.onclick = function () { PICK = PICK.filter(function (x) { return x !== b.dataset.rm; }); render(); }; });
+}
+function render() {
+  var key = $('size').value, sz = SIZES[key], w = sz[0], h = sz[1];
+  var fs = parseFloat($('fs').value), qr = parseFloat($('qr').value);
+  $('fsV').textContent = fs + ' pt'; $('qrV').textContent = qr + '%';
+  $('pg').textContent = '@page { size: ' + w + 'in ' + h + 'in; margin: 0; }';
+  document.body.className = w === h ? 'sq' : 'wd';
+  var qin = (Math.min(w, h) - 0.16) * qr / 100;
+  document.body.style.setProperty('--w', w + 'in'); document.body.style.setProperty('--h', h + 'in');
+  document.body.style.setProperty('--fs', fs + 'pt'); document.body.style.setProperty('--qr', qin.toFixed(3) + 'in');
+  chips();
+  var list = pick(); CUR = list;
+  $('labels').innerHTML = list.map(function (i, k) {
+    var d = i.d || {}, was = d.printed_at && !AGAIN[i.id];
+    var l1 = [d.cat_no ? 'Cat ' + d.cat_no : (d.model_no ? 'Model ' + d.model_no : ''), d.lot_no && 'Lot ' + d.lot_no].filter(Boolean).join(' · ');
+    var l2 = [d.expiry && 'Exp ' + d.expiry, d.sterile === 'Yes' && 'Sterile', d.dnase_free === 'Yes' && 'DNase/RNase free'].filter(Boolean).join(' · ');
+    return '<div class="lw' + (was ? ' skip' : '') + '">' +
+      (d.printed_at ? '<div class="note">' + (AGAIN[i.id] ? '🖨 Will print again.' : '⚠️ <b>Label already printed</b> ' + esc(d.printed_at) + (d.printed_by ? ' by ' + esc(d.printed_by) : '') + (Number(d.prints) > 1 ? ' (' + esc(d.prints) + ' times)' : '') + '.<br>Do you want to print it again?<br><button data-again="' + esc(i.id) + '">Yes, print again</button>') + '</div>' : '') +
+      '<div class="lbl"><div class="qr" id="qr' + k + '"></div><div class="tx"><div class="n">' + esc(i.item) + '</div>' +
+      (l1 ? '<div class="l">' + esc(l1) + '</div>' : '') + (l2 ? '<div class="l">' + esc(l2) + '</div>' : '') +
+      '<div class="w">' + esc(place(i) || 'No spot yet') + '</div><div class="id">' + esc(i.id) + '</div></div></div></div>';
+  }).join('') || '<p class="empty">' + ($('which').value === 'pick' ? 'Choose the items to print from <b>Add an item to print</b> above.' : 'No items match.') + '</p>';
+  list.forEach(function (i, k) { new QRCode($('qr' + k), { text: APP_URL + '?item=' + encodeURIComponent(i.id), width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M }); });
+  var lws = document.querySelectorAll('.lw:not(.skip)');
+  if (lws.length) lws[lws.length - 1].classList.add('last');
+  var pr = printable();
+  $('n').textContent = pr.length + ' label' + (pr.length === 1 ? '' : 's') + ' to print' + (list.length > pr.length ? ' · ' + (list.length - pr.length) + ' already printed (skipped)' : '');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-again]'), function (b) { b.onclick = function () { AGAIN[b.dataset.again] = 1; render(); }; });
+}
+/* Print: records who printed and when in the Items tab (Label printed at / by), then opens the print dialog. */
+function doPrint() {
+  var pr = printable(), who = $('who').value.trim();
+  if (!pr.length) return say(CUR.length ? 'These were already printed. Tap "Yes, print again" on the ones you want.' : 'Nothing to print yet.');
+  if (!who) { $('who').focus(); return say('Type your name first, so the sheet records who printed the labels.'); }
+  store('labWho', who); say('');
+  var body = { fn: 'api_markPrinted', args: [{ ids: pr.map(function (i) { return i.id; }), who: who }] }, pin = store('labPin');
+  if (pin) body.pin = pin;
+  fetch(window.LAB_API_URL, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.ok) say('⚠️ Printed, but the sheet was not updated: ' + j.error);
+  }).catch(function () { say('⚠️ Printed, but the sheet was not updated (no connection).'); });
+  var t = new Date(), stamp = ymd(t) + ' ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
+  window.print();
+  pr.forEach(function (i) { i.d = i.d || {}; i.d.printed_at = stamp; i.d.printed_by = who; i.d.prints = String((Number(i.d.prints) || 0) + 1); delete AGAIN[i.id]; });
+  render();
+}
+function sizeDefaults() { var s = SIZES[$('size').value]; $('fs').value = store('lblFs_' + $('size').value) || s[2]; $('qr').value = store('lblQr_' + $('size').value) || s[3]; }
+$('size').value = qs.get('size') || store('itemLabelSize4') || '4x2';
+if (!SIZES[$('size').value]) $('size').value = '4x2';
+sizeDefaults();
+$('size').onchange = function () { store('itemLabelSize4', this.value); sizeDefaults(); render(); };
+$('fs').oninput = function () { store('lblFs_' + $('size').value, this.value); render(); };
+$('qr').oninput = function () { store('lblQr_' + $('size').value, this.value); render(); };
+$('which').value = PICK.length ? 'pick' : ({ today: 'today', week: 'week', npp: 'npp' }[qs.get('since')] || 'pick');
+$('which').onchange = render;
+$('q').oninput = render;
+$('add').onchange = function () { var v = this.value; if (v && PICK.indexOf(v) < 0) PICK.push(v); $('which').value = 'pick'; this.value = ''; render(); };
+$('printBtn').onclick = doPrint;
+$('who').value = store('labWho') || '';
 fetch(window.LAB_API_URL, { method: 'POST', body: JSON.stringify({ fn: 'api_bootstrap', args: [] }) })
   .then(function (r) { return r.json(); })
   .then(function (j) {
     if (!j.ok) throw new Error(j.error);
     j.result.locations.forEach(function (l) { LOCS[l.id] = l; });
-    ITEMS = j.result.items; render();
-    if (qs.get('print') && pick().length) setTimeout(function () { window.print(); }, 400);
+    ITEMS = j.result.items; fillDropdown(); render();
+    if (qs.get('print') && printable().length && printable().length === CUR.length && $('who').value) setTimeout(doPrint, 400);
   })
-  .catch(function (e) { document.getElementById('labels').innerHTML = '<p>Could not load: ' + esc(e.message) + '</p>'; });
+  .catch(function (e) { $('labels').innerHTML = '<p class="empty">Could not load: ' + esc(e.message) + '</p>'; });
 </script>
 </body>
 </html>

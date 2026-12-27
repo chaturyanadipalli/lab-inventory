@@ -57,10 +57,15 @@ act('scShot', () => shoot());
 act('scSkip', () => { S.cur = null; shoot(); });
 
 /* ---------- two photos -> the lens -> the lab's own records ---------- */
-function shoot() {
+/** From the one Scan camera: the photo just taken is photo 1 of a new item. */
+export function addFromPhoto(file) {
+  if (!S) S = { spot: '', done: [], cur: null };
+  shoot(file);
+}
+function shoot(first) {
   if (!D.aiEnabled) return toast('Turn on AI first (setup step 5) to scan items');
   let p1;
-  takePhoto('Photo 1 of 2: the FRONT of the item, filling the frame').then(prepPhoto).then(p => {
+  (first ? Promise.resolve(first) : takePhoto('Photo 1 of 2: the FRONT of the item, filling the frame')).then(prepPhoto).then(p => {
     p1 = p;
     return new Promise(ok => {
       sheet('<h3>Now the back or side label</h3><p class="muted">Turn the item so the catalog no., lot, expiry and properties (sterile, DNase/RNase free…) face the camera. Get close and hold still.</p>' +

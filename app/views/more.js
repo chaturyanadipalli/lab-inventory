@@ -1,27 +1,29 @@
 /* More menu, "To place" (new purchases without a spot), cold items, how it works, and installing the app. */
 import { $, esc, plural } from '../util.js';
 import { D, loc, item, inbox, change, now, status, pendingCount, flush, refresh } from '../store.js';
-import { route, frame, main, act, go, busy, toast, fail, needName, WHO, askName, redraw } from '../ui.js';
+import { route, frame, main, act, go, busy, toast, fail, needName, WHO, askName, redraw, sheet, closeSheet } from '../ui.js';
 import { call, pin } from '../api.js';
+import { notPresent } from './physical.js';
 import { pickLocation } from './picker.js';
 
 /* ---------- more ---------- */
 function more() {
   frame('more', 'More', 0);
-  const nIn = inbox().length;
+  const nIn = inbox().filter(i => !/^GO:/.test(i.hint || '')).length + D.items.filter(notPresent).length;
   const row = (ic, t, sub, attr) => '<button class="card" ' + attr + '><span class="ic">' + ic + '</span><span class="t">' + t + '<div class="muted">' + sub + '</div></span><span class="muted">›</span></button>';
   main('<div class="menu">' +
-    row('📍', 'To place' + (nIn ? ' <span class="pill red">' + nIn + '</span>' : ''), 'New purchases that need a drawer or shelf', 'data-go="#/inbox"') +
+    row('📍', 'To place' + (nIn ? ' <span class="pill red">' + nIn + '</span>' : ''), 'Not physically present yet, and purchases with no spot', 'data-go="#/inbox"') +
     row('❄️', 'Cold items', '4°C, −20°C, −80°C and their Data Matrix positions', 'data-go="#/cold"') +
     row('🗂', 'All drawers & shelves', 'A plain list, grouped by area', 'data-go="#/places/list"') +
     '<a class="card" href="labels.html" target="_blank"><span class="ic">🖨</span><span class="t">Print QR labels<div class="muted">1.5×1.5 in labels with permanent codes</div></span><span class="muted">›</span></a>' +
-    '<a class="card" href="item-labels.html?since=today" target="_blank"><span class="ic">🏷</span><span class="t">Print item labels<div class="muted">QR labels for items scanned today, on the Zebra</div></span><span class="muted">›</span></a>' +
+    '<a class="card" href="item-labels.html?since=today" target="_blank"><span class="ic">🏷</span><span class="t">Print item labels<div class="muted">4×2 in QR labels on the Zebra; pick items, text and QR size</div></span><span class="muted">›</span></a>' +
     row('📲', 'Install on my phone', 'Open it from the home screen like an app', 'data-act="showInstall"') +
     row('👤', 'My name' + (WHO ? ': ' + esc(WHO) : ''), 'Shown in the activity log', 'data-act="name"') +
     row('🔄', 'Sync now', syncText(), 'data-act="syncNow"') +
     row('⬇️', 'Download inventory (CSV)', 'Every item with its spot, count and details', 'data-act="csv"') +
     '<a class="card" href="https://docs.google.com/spreadsheets/d/1Hfywa_C_Lj-n_4FPzBnBiFFNhaTe9CAOtzLghaeqjyk/edit#gid=0" target="_blank" rel="noopener"><span class="ic">📗</span><span class="t">Open the Lab Inventory sheet<div class="muted">Items tab: updated live with every save</div></span><span class="muted">›</span></a>' +
     row('🔠', 'Bigger text: ' + (document.documentElement.classList.contains('big') ? 'on' : 'off'), 'Easier to read on the bench and in the cold room', 'data-act="bigText"') +
+    row('📧', 'Warning emails', 'Who is emailed when an item is not physically entered after 3 days', 'data-act="alertEmails"') +
     row('🔒', 'Lab PIN', pin.get() ? 'Saved on this phone' : 'Only needed if the lab turned it on', 'data-act="pinSet"') +
     (D.aiEnabled ? row('✨', 'AI use', '<span id="aiUse">…</span>', 'data-act="aiUse"') : '') +
     row('✅', 'Weekly audit', 'Check each drawer and shelf once a week', 'data-go="#/audit"') +
@@ -45,7 +47,7 @@ const CSV_D = ['supplier', 'cat_no', 'lot_no', 'batch_no', 'cas_no', 'mol_wt', '
 act('csv', () => {
   const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const head = ['Item_ID', 'Item', 'Location', 'Area', 'Qty', 'Description'].concat(['Supplier', 'Catalog No.', 'Lot No.', 'Batch No.', 'CAS No.', 'Mol. Wt', 'Amount', 'Purity', 'Expiry', 'Sample type', 'Sterile', 'DNase/RNase free', 'Individually wrapped', 'Properties', 'Comment', 'Date added', 'Updated', 'Updated by']);
-  const rows = D.items.map(i => { const l = loc(i.locId), d = i.d || {}; return [i.id, i.item, l ? l.name.split(' · ')[0] : (/^GO:/.test(i.hint || '') ? 'Waiting to be placed' : 'To place'), l ? l.area : '', i.qty, i.description].concat(CSV_D.map(k => d[k] || '')).concat([i.updated, i.by]); });
+  const rows = D.items.map(i => { const l = loc(i.locId), d = i.d || {}; return [i.id, i.item, l ? l.name.split(' · ')[0] : 'To place', l ? l.area : '', i.qty, i.description].concat(CSV_D.map(k => d[k] || '')).concat([i.updated, i.by]); });
   const blob = new Blob(['\ufeff' + [head].concat(rows).map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lab-inventory-' + new Date().toISOString().slice(0, 10) + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -59,12 +61,14 @@ act('syncNow', async () => {
 /* ---------- to place ---------- */
 function inboxView() {
   frame('more', 'To place', 1);
-  const its = inbox();
-  let h = '<p class="muted" style="margin-top:0">New purchases from the PI purchase sheet that don\'t have a clear drawer or shelf yet. Give each one a spot. It is added there, and the purchase sheet shows its new status.</p>';
+  const its = inbox().filter(i => !/^GO:/.test(i.hint || '')), np = D.items.filter(notPresent);
+  let h = (np.length ? '<div class="sect"><span>⛔ Not physically present</span><span>' + np.length + '</span></div><p class="muted small" style="margin-top:0">Added, but nobody has scanned them into their spot yet. After 3 days a warning email goes out.</p>' +
+    np.map(i => { const l = loc(i.locId), d = i.d || {}; return '<div class="card flexrow"><div style="flex:1;min-width:0"><b>' + esc(i.item) + '</b><div class="muted small">' + esc(l ? l.name.split(' · ')[0] : 'No spot') + ' · added ' + esc(d.added || i.updated || '') + (d.printed_at ? ' · label printed' : ' · label not printed') + '</div></div><button class="sm" data-go="#/place/' + esc(i.id) + '">Put away</button></div>'; }).join('') +
+    '<a class="btn sec full" target="_blank" href="item-labels.html?ids=' + np.map(i => i.id).join(',') + '">🖨 Print labels for all of them</a><div class="sect"><span>No spot yet</span><span>' + its.length + '</span></div>' : '') + '<p class="muted" style="margin-top:0">New purchases from the PI purchase sheet that don\'t have a clear drawer or shelf yet. Give each one a spot. It is added there, and the purchase sheet shows its new status.</p>';
   if (!its.length) h += '<div class="ok">✅ Everything has a spot. Nothing to place.</div>';
   its.forEach(i => {
     const hint = i.hint || '', go2 = /^GO:/.test(hint), amb = hint && !go2 && hint.indexOf('NEW:') !== 0;
-    if (go2) { const t = loc(hint.slice(3)); h += '<div class="card"><b>' + esc(i.item) + '</b>' + (i.qty !== '' ? ' <span class="pill">' + esc(i.qty) + '</span>' : '') + '<div class="hint" style="margin:10px 0 0">📦 Scanned in. Put it in <b>' + esc(t ? t.name.split(' · ')[0] : '?') + '</b> and scan that label to confirm.</div><div class="actions"><button class="sm" data-act="placeScan">⌗ Scan the label</button><button class="sec sm" data-act="placePick" data-id="' + esc(i.id) + '">📍 Choose another spot</button><button class="sec sm danger" data-act="inboxRemove" data-id="' + esc(i.id) + '">Remove</button></div></div>'; return; }
+    if (go2 && false) { const t = loc(hint.slice(3)); h += '<div class="card"><b>' + esc(i.item) + '</b>' + (i.qty !== '' ? ' <span class="pill">' + esc(i.qty) + '</span>' : '') + '<div class="hint" style="margin:10px 0 0">📦 Scanned in. Put it in <b>' + esc(t ? t.name.split(' · ')[0] : '?') + '</b> and scan that label to confirm.</div><div class="actions"><button class="sm" data-act="placeScan">⌗ Scan the label</button><button class="sec sm" data-act="placePick" data-id="' + esc(i.id) + '">📍 Choose another spot</button><button class="sec sm danger" data-act="inboxRemove" data-id="' + esc(i.id) + '">Remove</button></div></div>'; return; }
     let btns = '';
     if (amb) btns = hint.split(',').filter(id => loc(id)).map(id => '<button class="ghost sm" data-act="place" data-id="' + esc(i.id) + '" data-to="' + esc(id) + '">' + esc(loc(id).name) + '</button>').join('');
     else if (hint) btns = '<button class="ghost sm" data-act="placeNew" data-id="' + esc(i.id) + '">＋ Make “' + esc(hint.slice(4)) + '” a spot</button>';
@@ -161,3 +165,18 @@ route('/more', more, { live: true });
 route('/inbox', inboxView, { live: true, depth: 1 });
 route('/cold', cold, { depth: 1 });
 route('/help', help, { depth: 1 });
+
+/* ---------- who gets the 3-day "not physically entered" warning (admin) ---------- */
+act('alertEmails', () => {
+  busy(true, 'Loading…');
+  call('api_getAlertEmails', {}).then(r => {
+    busy(false);
+    sheet('<h3>📧 Warning emails</h3><p class="muted small">Every morning at 8 AM, if any item has been NOT PHYSICALLY PRESENT for more than ' + r.days + ' days, one email listing them goes to these addresses' + (r.owner ? ' and to the sheet owner (' + esc(r.owner) + ')' : '') + '.</p>' +
+      '<label for="aeL">Email addresses (one per line, or separated by commas)</label><textarea id="aeL" rows="5" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)">' + esc(r.emails.join('\n')) + '</textarea>' +
+      '<div class="gap8"></div><button class="full" id="aeOk">Save</button>');
+    $('aeOk').onclick = () => needName(() => {
+      busy(true, 'Saving…');
+      now('api_setAlertEmails', { emails: $('aeL').value, who: WHO }).then(x => { busy(false); closeSheet(); toast('✅ Saved: ' + (x.emails.length ? x.emails.join(', ') : 'only the sheet owner')); }).catch(fail);
+    });
+  }).catch(fail);
+});
