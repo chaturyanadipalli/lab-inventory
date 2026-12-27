@@ -59,7 +59,7 @@ export const currentHash = () => current && current.h;
 export function frame(tab, title, depth) {
   $('title').textContent = title;
   $('backBtn').classList.toggle('hide', !depth);
-  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.n === tab));
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.n === tab || (tab === 'add' && b.dataset.n === 'scan')));
   if (current) current.depth = depth || 0;
 }
 export const main = html => { $('main').innerHTML = html; };
