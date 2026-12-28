@@ -446,3 +446,6 @@ details.more[open] > summary { margin-bottom:8px; }
 /* smooth screen changes */
 @keyframes fin { from { opacity:0; transform:translateY(8px); } }
 body.nav-in #main { animation:fin .2s ease-out; }
+.conf { display:inline-block; font-size:12px; font-weight:800; padding:1px 7px; border-radius:10px; vertical-align:1px; }
+.conf.hi { background:#dcfce7; color:#166534; } .conf.mid { background:#fef9c3; color:#854d0e; } .conf.lo { background:#fee2e2; color:#991b1b; }
+.aisure { font-size:13px; font-weight:600; color:var(--muted,#64748b); margin-left:4px; }
