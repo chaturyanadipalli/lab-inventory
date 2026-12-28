@@ -15,6 +15,7 @@ function more() {
     row('📍', 'To place' + (nIn ? ' <span class="pill red">' + nIn + '</span>' : ''), 'Not physically present yet, and purchases with no spot', 'data-go="#/inbox"') +
     row('❄️', 'Cold items', '4°C, −20°C, −80°C and their Data Matrix positions', 'data-go="#/cold"') +
     row('🗂', 'All drawers & shelves', 'A plain list, grouped by area', 'data-go="#/places/list"') +
+    row('＋', 'Create a new spot', 'New drawer, shelf, freezer or cold room, with the next free number', 'data-act="newLoc" data-t="Drawer"') +
     '<a class="card" href="labels.html" target="_blank"><span class="ic">🖨</span><span class="t">Print QR labels<div class="muted">1.5×1.5 in labels with permanent codes</div></span><span class="muted">›</span></a>' +
     '<a class="card" href="item-labels.html?since=today" target="_blank"><span class="ic">🏷</span><span class="t">Print item labels<div class="muted">4×2 in QR labels on the Zebra; pick items, text and QR size</div></span><span class="muted">›</span></a>' +
     row('📲', 'Install on my phone', 'Open it from the home screen like an app', 'data-act="showInstall"') +

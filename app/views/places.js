@@ -166,6 +166,7 @@ function places() {
   const known = AREAS.map(z => z.a), other = [];
   D.locations.forEach(l => { if (known.indexOf(l.area) < 0 && other.indexOf(l.area) < 0) other.push(l.area); });
   main('<button class="bigscan" data-act="scan" style="margin-top:0"><span class="e">⌗</span><div><b>Scan a drawer or shelf label</b><span>Or tap an area on the map</span></div></button>' +
+    '<button class="card newspot" data-act="newLoc" data-t="Drawer"><span class="ic">＋</span><span class="t"><b>Create a new spot</b><div class="muted">A drawer, shelf, freezer or cold room. Shows the next free number.</div></span><span class="muted">›</span></button>' +
     '<div class="map" id="pm" style="margin-top:10px">' + mapSvg() + '</div>' +
     (other.length ? '<div class="sect"><span>Other areas</span></div>' + other.map(a => '<button class="card loc" data-go="' + esc(areaHash(a)) + '"><div class="thumb">🗂</div><div class="t"><b>' + esc(a || 'No area') + '</b></div><span class="pill">›</span></button>').join('') : '') +
     '<div class="row" style="margin-top:14px"><button class="sec" data-go="#/places/list">☰ List view</button><button class="sec" data-act="newLoc" data-t="Drawer">＋ Create drawer</button><button class="sec" data-act="newLoc" data-t="Shelf">＋ Create shelf</button></div>' +

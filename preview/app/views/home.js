@@ -30,6 +30,7 @@ function home() {
     '<button class="act3 dark" data-act="scanAny"><span class="e">⌗</span><b>Scan</b><span>Label, barcode or anything</span></button>' +
     '<button class="act3 green" data-act="scanNew"><span class="e">📦</span><b>Add new items</b><span>Photo by photo</span></button>' +
     '<button class="act3" data-act="mapPop"><span class="e">🗺</span><b>Lab map</b><span>Every drawer & shelf</span></button></div>' +
+    '<button class="sec full" data-act="newLoc" data-t="Drawer" style="margin-top:8px">＋ Create a new drawer / shelf</button>' +
     installCard() +
     '<div class="sect"><span>Needs attention</span></div><div class="todo">' +
     (low.length ? '<button class="todo1 warn" data-go="#/low"><span class="e">⚠️</span><span class="t"><b>Running low</b><span>' + plural(low.length, 'item') + ' at or below their warning level</span></span><span class="n">' + low.length + '</span></button>' : '') +
