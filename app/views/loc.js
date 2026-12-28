@@ -1,9 +1,9 @@
 /* One drawer or shelf: drawn open with its items, item cards with instant +/−, move, remove (with Undo), photos and its label. */
 import { $, $$, esc, icon, needleDot, tagChips, shortN, labelOf, num, areaShort, labelName, itemPhoto, thumb, loadScript, plural } from '../util.js';
-import { D, loc, item, itemsIn, change, bump, now, isPending } from '../store.js';
+import { D, loc, item, itemsIn, change, bump, now, isPending, onData } from '../store.js';
 import { route, frame, main, act, go, sheet, closeSheet, viewer, busy, toast, fail, needName, WHO } from '../ui.js';
 import { call } from '../api.js';
-import { takePhoto, toJpeg, img64, b64 } from '../camera.js';
+import { takePhoto, toJpeg, img64, b64, scanLabel } from '../camera.js';
 import { pickLocation } from './picker.js';
 import { notPresent, statusHtml, enterAt } from './physical.js';
 import { areaHash } from './places.js';
@@ -33,7 +33,60 @@ function showLoc(id, litItem) {
     (l.photoIds.length < 3 ? '<button class="addph" data-act="locPhoto" data-id="' + esc(id) + '"><span style="font-size:30px">📸</span>Add a photo</button>' : '') + '</div>' +
     '<p class="muted small">Tap an item for its card: count, take one, move, photos.</p>');
   const li = document.querySelector('#main .it.lit'); if (li) li.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (POP_NEXT && POP_NEXT === litItem && item(litItem)) { POP_NEXT = ''; itemPop(litItem); }
 }
+let POP_NEXT = '';
+/** Shows an item where it belongs: its drawer or shelf drawn open, the item lit, its card open. */
+export function openItem(id) {
+  const i = item(id);
+  if (!i) return go('#/inbox', true);
+  if (!i.locId || !loc(i.locId)) return go('#/item/' + id, true);
+  POP_NEXT = id;
+  go('#/loc/' + i.locId + '/' + id, /^#\/(place|item|add)/.test(location.hash));
+}
+
+/* ---------- putting a new item away, right on its card: 1 print, 2 stick, 3 scan the spot then the item ---------- */
+const STEPS_KEY = 'labPutAway';
+const stepsOf = id => { try { return (JSON.parse(localStorage.getItem(STEPS_KEY) || '{}')[id]) || {}; } catch (e) { return {}; } };
+const setStep = (id, k, v) => { try { const all = JSON.parse(localStorage.getItem(STEPS_KEY) || '{}'); all[id] = Object.assign(all[id] || {}, { [k]: v }); localStorage.setItem(STEPS_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ } };
+function putAwayHtml(i) {
+  if (!notPresent(i)) return '';
+  const id = i.id, l = loc(i.locId), dn = l ? shortN(l) : 'its spot', st = stepsOf(id), d = i.d || {};
+  const printed = !!(d.printed_at || st.p), stuck = printed && !!st.s;
+  const tick = (on, act, dis, lab) => '<button class="tick' + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (dis ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(lab) + '">' + (on ? '✓' : '') + '</button>';
+  return '<div class="putaway"><div class="pah">Put it away: 3 steps</div>' +
+    '<div class="pstep' + (printed ? ' done' : '') + '">' + tick(printed, 'paPrinted', false, 'Label printed') + '<div><b>1. Print its QR label</b><div class="muted small">' + (d.printed_at ? 'Printed ' + esc(d.printed_at) + (d.printed_by ? ' by ' + esc(d.printed_by) : '') : printed ? 'Sent to the printer.' : 'On the Zebra. Tick when it is printed.') + '</div>' +
+      '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="paPrint" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + (d.printed_at ? '' : '&print=1') + '" target="_blank">🖨 ' + (printed ? 'Print again' : 'Print label') + '</a></div></div>' +
+    '<div class="pstep' + (stuck ? ' done' : '') + (printed ? '' : ' dim') + '">' + tick(stuck, 'paStuck', !printed, 'Label stuck on') + '<div><b>2. Stick it on the item</b><div class="muted small">Somewhere flat. Tick when it is on.</div></div></div>' +
+    '<div class="pstep' + (stuck ? '' : ' dim') + '"><span class="tick num">3</span><div><b>3. Place it in ' + esc(dn) + '</b><div class="muted small">Scan ' + esc(dn) + '\'s label, then the item\'s label. It turns PHYSICALLY PRESENT right here.</div>' +
+      '<button class="green" data-act="paPlace" data-id="' + esc(id) + '"' + (stuck ? '' : ' disabled') + '>⌗ Scan ' + esc(dn) + '\'s label</button></div></div></div>';
+}
+const popStat = i => statusHtml(i) + putAwayHtml(i);
+const redrawStat = id => { const box = $('popStat'), i = item(id); if (box && i && box.dataset.id === id) box.innerHTML = popStat(i); };
+act('paPrint', (d, el) => { window.open(el.href, '_blank'); setStep(d.id, 'p', 1); redrawStat(d.id); });
+act('paPrinted', d => { const i = item(d.id), st = stepsOf(d.id); if (i && i.d && i.d.printed_at) return; setStep(d.id, 'p', st.p ? 0 : 1); if (st.p) setStep(d.id, 's', 0); redrawStat(d.id); });
+act('paStuck', d => { setStep(d.id, 's', stepsOf(d.id).s ? 0 : 1); redrawStat(d.id); });
+/* step 3: the spot's label, then the item's label; afterwards back on this spot with the card showing PHYSICALLY PRESENT */
+act('paPlace', d => needName(() => {
+  const id = d.id, i = item(id); if (!i) return;
+  const want = i.locId, back = sid => { POP_NEXT = id; go('#/loc/' + sid + '/' + id, true); };
+  closeSheet();
+  scanLabel(sid => {
+    if (sid !== want) {
+      return sheet('<h3>This is ' + esc(shortN(loc(sid))) + '</h3><div class="hint">' + esc(i.item) + ' is assigned to <b>' + esc(shortN(loc(want))) + '</b>.</div>' +
+        '<button class="full" data-act="paPlace" data-id="' + esc(id) + '">⌗ Scan ' + esc(shortN(loc(want))) + '\'s label</button><div class="gap8"></div>' +
+        '<button class="sec full" data-act="paHere" data-id="' + esc(id) + '" data-loc="' + esc(sid) + '">↪ Put it in ' + esc(shortN(loc(sid))) + ' instead</button>');
+    }
+    enterAt(sid, { expect: id, after: () => back(sid) });
+  });
+}));
+act('paHere', d => needName(() => {
+  closeSheet();
+  change('api_moveItem', { itemId: d.id, toLoc: d.loc, who: WHO });
+  enterAt(d.loc, { expect: d.id, after: () => { POP_NEXT = d.id; go('#/loc/' + d.loc + '/' + d.id, true); } });
+}));
+/* the open card follows the data: status and steps update the moment a change lands */
+onData(() => { const box = $('popStat'); if (box && box.dataset.id) redrawStat(box.dataset.id); });
 
 /* ---------- the item card ---------- */
 function itemPop(id) {
@@ -42,8 +95,7 @@ function itemPop(id) {
   sheet('<div class="pophero">' + (ph ? '<img src="' + esc(ph) + '" data-act="view" data-src="' + esc(ph) + '" alt="">' : icon(i.item)) + '</div>' +
     '<h3 class="poph">' + needleDot(i.item, 14) + esc(i.item) + '</h3>' +
     (i.description ? '<div class="muted small">' + esc(i.description) + '</div>' : '') + '<div>' + tagChips(i.tags) + '</div>' +
-    (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') + '<div class="stline">' + statusHtml(i) + '</div>' +
-    (notPresent(i) ? '<button class="full green" data-go="#/place/' + esc(id) + '">📥 Print label & physically enter it</button>' : '') + detailsHtml(i) +
+    (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') + '<div class="stline" id="popStat" data-id="' + esc(id) + '">' + popStat(i) + '</div>' + detailsHtml(i) +
     (i.d && i.d.printed_at ? '<p class="muted small">🏷 QR label printed ' + esc(i.d.printed_at) + (i.d.printed_by ? ' by ' + esc(i.d.printed_by) : '') + '</p>' : '') +
     '<div class="stepper"><button data-act="step" data-id="' + esc(id) + '" data-d="-1" aria-label="One less">−</button><div style="text-align:center"><input id="pQ" class="qtyin" type="number" inputmode="numeric" min="0" step="1" data-id="' + esc(id) + '" value="' + (q === null ? '' : q) + '" placeholder="?" aria-label="Count: type a number"><div class="muted small" id="pQs">' + (q === null ? 'not counted yet' : 'in stock') + '</div></div><button data-act="step" data-id="' + esc(id) + '" data-d="1" aria-label="One more">＋</button></div>' +
     '<div class="acts2"><button data-act="took" data-id="' + esc(id) + '">✋ Took one</button><button class="sec" data-act="move" data-id="' + esc(id) + '">↔ Move</button>' +
@@ -177,7 +229,6 @@ route('/loc/([^/]+)', id => showLoc(id), { live: true, depth: 1 });
 route('/item/([^/]+)', id => {
   const i = item(id);
   if (!i) { frame('places', 'Item', 1); return main('<div class="hint">This item is not in the inventory any more. It may have been used up and removed.</div><button class="full" data-go="#/">Home</button>'); }
-  if (notPresent(i)) return go('#/place/' + id, true);
   if (i.locId && loc(i.locId)) showLoc(i.locId, id);
   else { frame('places', 'Item', 1); main('<div class="hint">📦 <b>' + esc(i.item) + '</b> is not in a drawer or shelf yet.</div><button class="full" data-go="#/inbox">See items waiting to be put away</button>'); }
   itemPop(id);
