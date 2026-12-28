@@ -35,7 +35,7 @@ function startView() {
   const l = loc(S.spot), w = waiting();
   main(tip('start', 'New here? Adding an item takes about a minute. The app does the reading and typing for you.') +
     '<div class="howto"><div class="hs"><span>1</span><div><b>Take 2 photos</b><small>The whole item, then its label</small></div></div>' +
-    '<div class="hs"><span>2</span><div><b>Check 3 things</b><small>Name, how many, where it goes</small></div></div>' +
+    '<div class="hs"><span>2</span><div><b>Check what it read</b><small>Name, how many, sterile &amp; co., where it goes</small></div></div>' +
     '<div class="hs"><span>3</span><div><b>Put it away</b><small>Print its QR, stick it on, scan the drawer then the item</small></div></div></div>' +
     (l ? '<div class="opt on">' + thumbHtml(locPhoto(l), '🗄') + '<div style="text-align:left"><b>Going into ' + esc(shortN(l)) + '</b><div class="muted small">' + esc(areaShort(l.area)) + ' · <a href="#" data-act="scSpot" data-v="">let the app choose instead</a></div></div></div>' : '') +
     '<button class="bigbtn" data-act="scShot">📷 Start: take photo 1</button>' +
@@ -176,7 +176,7 @@ function review() {
   const filled = FIELDS.filter(([k]) => c.d[k]).length + FLAGS.filter(([k]) => c.d[k]).length;
   const aiTemp = COLD.indexOf(r.storage) >= 0 ? r.storage : (c.photos.length ? 'Room' : '');
   const dup = ms.length && !c.match && !c.notDup;
-  main((c.photos.length ? tip('review', 'The AI filled this in from your photos. Just check the 3 questions below and tap Save. The details at the bottom are optional.') : '') +
+  main((c.photos.length ? tip('review', 'The AI filled this in from your photos. Check what it filled in (name, how many, properties, details, where it goes) and tap Save. Empty boxes are fine.') : '') +
     (c.photos.length ? '<div class="scanrev2">' + c.photos.map(p => '<img src="' + p + '" alt="">').join('') + '</div>' :
       (D.aiEnabled ? '<button class="bigbtn" data-act="scPhotos">📷 Take 2 photos: the AI fills this in</button><p class="muted small">Or type the name below. The app looks it up in the lab\'s records and online.</p>' : '')) +
     /* the lab may already have it */
@@ -192,9 +192,22 @@ function review() {
     /* 2 · how many */
     '<div class="q3"><div class="qn">' + (c.match ? '1' : '2') + '</div><div class="qb"><label for="scQ">How many' + (c.match ? ' are you adding' : '') + '?</label><div class="muted small">Count them the way people take them: boxes, packs or bottles.</div>' +
       '<div class="stepper"><button data-act="scQty" data-d="-1" aria-label="One less">−</button><input id="scQ" class="qtyin" type="number" inputmode="numeric" min="0" step="1" value="' + c.qty + '" aria-label="How many: type a number"><button data-act="scQty" data-d="1" aria-label="One more">＋</button></div></div></div>' +
-    /* 3 · where */
+    /* 3 · properties */
     (c.match ? '' :
-      '<div class="q3"><div class="qn">3</div><div class="qb"><label>Where does it go?</label>' +
+      '<div class="q3"><div class="qn">3</div><div class="qb"><label>Properties</label><div class="muted small">' + (c.photos.length ? 'Filled by the AI, the lab\'s records and the web. Tap to correct. ? = not sure.' : 'Tap Yes or No. ? = not sure.') + '</div>' +
+      FLAGS.map(([k, lab]) => '<div class="flag"><span>' + lab + (c.from[k] ? ' <small class="fromtag">' + (c.from[k] === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + ['Yes', 'No', ''].map(v => '<button type="button" data-act="scFlag" data-k="' + k + '" data-v="' + v + '" class="' + (c.d[k] === v ? 'on' : '') + '">' + (v || '?') + '</button>').join('') + '</div></div>').join('') +
+      '<div class="flag"><span>Cap' + (c.from.cap ? ' <small class="fromtag">' + (c.from.cap === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + [['Plug seal', 'Plug'], ['Vented', 'Vented'], ['', '?']].map(([v, t]) => '<button type="button" data-act="scFlag" data-k="cap" data-v="' + v + '" class="' + ((c.d.cap || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' + '</div></div>') +
+    /* details, all visible */
+    (c.match ? '' :
+      '<div class="sect"><span>Details</span><span>' + (FIELDS.length - FIELDS.filter(([k]) => c.d[k]).length ? (FIELDS.length - FIELDS.filter(([k]) => c.d[k]).length) + ' empty' : 'all filled') + '</span></div>' +
+      '<div class="lk" id="lkMsg"></div>' +
+      '<div class="dgrid">' + FIELDS.map(([k, lab]) => '<div class="df' + (c.d[k] ? (c.from[k] ? ' from' : '') : ' miss') + '"><label for="d_' + k + '">' + lab + (c.from[k] === 'web' ? ' 🌐' : '') + '</label><div class="dfin"><input id="d_' + k + '" data-k="' + k + '" value="' + esc(c.d[k]) + '" placeholder="not visible"' + (k === 'expiry' ? ' inputmode="numeric"' : '') + '>' +
+        (k === 'cat_no' || k === 'model_no' || k === 'lot_no' ? '<button type="button" class="lkbtn" data-act="scLookup" aria-label="Search the lab\'s records by ' + lab + '">🔎</button>' : '') + '</div></div>').join('') + '</div>' +
+      '<label for="d_properties">Other properties</label><input id="d_properties" data-k="properties" value="' + esc(c.d.properties) + '" placeholder="e.g. Non-pyrogenic, Low retention, Filtered">' +
+      '<label for="d_comment">Comment</label><input id="d_comment" data-k="comment" value="' + esc(c.d.comment) + '" placeholder="optional">') +
+    /* 4 · where */
+    (c.match ? '' :
+      '<div class="q3"><div class="qn">4</div><div class="qb"><label>Where does it go?</label>' +
       '<div class="temps">' + TEMPS.map(([v, e, t, sub]) => '<button type="button" data-act="scTemp" data-s="' + v + '" class="tmp' + (v === c.storage ? ' on' : '') + '"><span class="e">' + e + '</span><b>' + t + '</b><small>' + sub + (aiTemp === v ? ' · AI pick' : '') + '</small></button>').join('') + '</div>' +
       (c.storage === 'Room'
         ? (l ? '<div class="spotpick"><span class="e">' + (l.type === 'Shelf' ? '📚' : '🗄') + '</span><div style="flex:1;min-width:0"><b>' + esc(shortN(l)) + '</b><div class="muted small">' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + (c.spotWhy ? ' · ' + esc(c.spotWhy.length > 70 ? c.spotWhy.slice(0, 68) + '…' : c.spotWhy) : '') + '</div></div><button class="sec sm" data-act="scWhere">Change</button></div>'
@@ -203,16 +216,6 @@ function review() {
           sugHtml(c)
         : '<div class="hint">It goes to the lab\'s cold storage list (SUPPLY_SHEET), and the Data Matrix gives it a box position.</div>') +
       '</div></div>') +
-    /* optional details */
-    (c.match ? '' :
-      '<details class="more"' + (c.showMore ? ' open' : '') + '><summary data-act="scMore">➕ More details (optional) <span class="muted small">' + (filled ? 'the AI filled ' + filled : 'catalog, lot, sterile…') + '</span></summary>' +
-      '<div class="lk" id="lkMsg"></div>' +
-      '<div class="dgrid">' + FIELDS.map(([k, lab]) => '<div class="df' + (c.d[k] ? (c.from[k] ? ' from' : '') : ' miss') + '"><label for="d_' + k + '">' + lab + (c.from[k] === 'web' ? ' 🌐' : '') + '</label><div class="dfin"><input id="d_' + k + '" data-k="' + k + '" value="' + esc(c.d[k]) + '" placeholder="not visible"' + (k === 'expiry' ? ' inputmode="numeric"' : '') + '>' +
-        (k === 'cat_no' || k === 'model_no' || k === 'lot_no' ? '<button type="button" class="lkbtn" data-act="scLookup" aria-label="Search the lab\'s records by ' + lab + '">🔎</button>' : '') + '</div></div>').join('') + '</div>' +
-      FLAGS.map(([k, lab]) => '<div class="flag"><span>' + lab + (c.from[k] ? ' <small class="fromtag">' + (c.from[k] === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + ['Yes', 'No', ''].map(v => '<button type="button" data-act="scFlag" data-k="' + k + '" data-v="' + v + '" class="' + (c.d[k] === v ? 'on' : '') + '">' + (v || '?') + '</button>').join('') + '</div></div>').join('') +
-      '<div class="flag"><span>Cap' + (c.from.cap ? ' <small class="fromtag">' + (c.from.cap === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + [['Plug seal', 'Plug'], ['Vented', 'Vented'], ['', '?']].map(([v, t]) => '<button type="button" data-act="scFlag" data-k="cap" data-v="' + v + '" class="' + ((c.d.cap || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
-      '<label for="d_properties">Other properties</label><input id="d_properties" data-k="properties" value="' + esc(c.d.properties) + '" placeholder="e.g. Non-pyrogenic, Low retention, Filtered">' +
-      '<label for="d_comment">Comment</label><input id="d_comment" data-k="comment" value="' + esc(c.d.comment) + '" placeholder="optional"></details>') +
     '<button class="bigbtn green" style="margin-top:14px" data-act="scSave">✓ Save' + (c.match ? ' (add ' + c.qty + ')' : '') + '</button>' +
     '<button class="linkbtn" data-act="scSkip">Skip this item</button>' + doneList());
   paintLookup();
