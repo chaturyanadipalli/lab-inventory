@@ -1,4 +1,5 @@
 /* More menu, "To place" (new purchases without a spot), cold items, how it works, and installing the app. */
+import { resetTips } from './tips.js';
 import { $, esc, plural } from '../util.js';
 import { D, loc, item, inbox, change, now, status, pendingCount, flush, refresh } from '../store.js';
 import { route, frame, main, act, go, busy, toast, fail, needName, WHO, askName, redraw, sheet, closeSheet } from '../ui.js';
@@ -12,6 +13,7 @@ function more() {
   const nIn = inbox().filter(i => !/^GO:/.test(i.hint || '')).length + D.items.filter(notPresent).length;
   const row = (ic, t, sub, attr) => '<button class="card" ' + attr + '><span class="ic">' + ic + '</span><span class="t">' + t + '<div class="muted">' + sub + '</div></span><span class="muted">›</span></button>';
   main('<div class="menu">' +
+    row('💡', 'Show the beginner tips again', 'The yellow notes that explain each step', 'data-act="tipsAgain"') +
     row('📍', 'To place' + (nIn ? ' <span class="pill red">' + nIn + '</span>' : ''), 'Not physically present yet, and purchases with no spot', 'data-go="#/inbox"') +
     row('❄️', 'Cold items', '4°C, −20°C, −80°C and their Data Matrix positions', 'data-go="#/cold"') +
     row('🗂', 'All drawers & shelves', 'A plain list, grouped by area', 'data-go="#/places/list"') +
@@ -181,3 +183,5 @@ act('alertEmails', () => {
     });
   }).catch(fail);
 });
+
+act('tipsAgain', () => { resetTips(); toast('💡 Tips are back. They show on each step until you tap Got it.'); });

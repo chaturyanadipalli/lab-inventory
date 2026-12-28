@@ -417,3 +417,32 @@ html.big nav button { font-size:12.5px; }
 .tick:disabled { opacity:.6; }
 /* redrawing the same screen with new data: no slide-in or pop animations, so it updates in place */
 .still .tray, .still .sview, .still .it, .still .dot, .still .card { animation:none !important; }
+/* ---- beginner-friendly add ---- */
+.tipbox { display:flex; gap:10px; align-items:flex-start; background:#fefce8; border:1px solid #fde68a; border-radius:14px; padding:10px 12px; margin:0 0 12px; font-size:14px; line-height:1.35; }
+.tipbox .e { font-size:20px; } .tipbox div { flex:1; } .tipbox button { flex:none; }
+.howto { display:grid; gap:10px; margin:4px 0 14px; }
+.howto .hs { display:flex; gap:12px; align-items:center; background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
+.howto .hs > span { flex:none; width:32px; height:32px; border-radius:50%; background:var(--accent,#0f766e); color:#fff; display:grid; place-items:center; font-weight:800; }
+.howto small { display:block; color:var(--muted,#64748b); }
+.q3 { display:flex; gap:12px; margin:14px 0; }
+.q3 .qn { flex:none; width:30px; height:30px; border-radius:50%; background:var(--accent,#0f766e); color:#fff; display:grid; place-items:center; font-weight:800; margin-top:2px; }
+.q3 .qb { flex:1; min-width:0; } .q3 .qb > label { font-size:17px; font-weight:800; margin:4px 0 6px; display:block; color:var(--ink,#0f172a) !important; text-transform:none; letter-spacing:0; }
+.temps { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.tmp { display:flex !important; flex-direction:column; align-items:flex-start !important; gap:2px; padding:10px 12px !important; text-align:left; background:#fff !important; color:var(--ink) !important; border:2px solid var(--line) !important; border-radius:14px !important; min-height:0; }
+.tmp .e { font-size:22px; } .tmp small { color:var(--muted,#64748b); font-weight:500; }
+.tmp.on { border-color:var(--accent,#0f766e) !important; background:#f0fdfa !important; }
+.spotpick { display:flex; gap:10px; align-items:center; margin-top:10px; padding:10px 12px; border:2px solid var(--accent,#0f766e); background:#f0fdfa; border-radius:14px; }
+.spotpick .e { font-size:24px; }
+.dupq { border:2px solid #f59e0b; background:#fffbeb; border-radius:14px; padding:12px; margin:10px 0; display:grid; gap:10px; }
+.dupq.yes, .dupq.no { border-color:#16a34a; background:#f0fdf4; }
+.dup1 { display:flex; gap:10px; align-items:center; }
+.dup1 img, .dup1 .e { width:56px; height:56px; border-radius:10px; object-fit:cover; flex:none; display:grid; place-items:center; font-size:28px; background:#fff; }
+details.more { margin-top:14px; border:1px solid var(--line); border-radius:14px; padding:10px 12px; background:#fff; }
+details.more > summary { font-weight:800; padding:4px 0; }
+details.more[open] > summary { margin-bottom:8px; }
+.bigbtn.green { background:#16a34a !important; }
+.linkbtn { display:block; margin:10px auto 0; background:none !important; border:0 !important; color:var(--muted,#64748b) !important; text-decoration:underline; font-weight:600; min-height:0; padding:6px !important; }
+.ph2 { display:flex; gap:12px; align-items:flex-start; } .ph2 > span { font-size:40px; } .ph2 p { margin:0 0 12px; }
+/* smooth screen changes */
+@keyframes fin { from { opacity:0; transform:translateY(8px); } }
+body.nav-in #main { animation:fin .2s ease-out; }

@@ -5,11 +5,12 @@
    3. You check every field, then Save. Room-temperature items wait in "To place" until you scan the drawer's QR label,
       so the inventory says where the item really is. Cold items go to SUPPLY_SHEET, and the Data Matrix gives them a box.
    If the lab already has it, it adds to that item instead of making a copy. */
-import { $, $$, esc, icon, newItemId, shortN, areaShort, locPhoto } from '../util.js';
+import { $, $$, esc, icon, newItemId, shortN, areaShort, locPhoto, itemPhoto } from '../util.js';
 import { D, loc, item, change, bump, refresh } from '../store.js';
 import { route, frame, main, act, go, busy, toast, fail, needName, WHO, sheet, closeSheet } from '../ui.js';
 import { call } from '../api.js';
 import { takePhoto, prepPhoto, img64, scanLabel } from '../camera.js';
+import { tip } from './tips.js';
 import { pickLocation } from './picker.js';
 import { notPresent, enterAt } from './physical.js';
 import { thumbHtml } from './parts.js';
@@ -29,16 +30,18 @@ const targetOf = i => i.locId;
 
 function startView() {
   if (!S) S = { spot: '', done: [], cur: null };
-  frame('add', 'Scan new items', 1);
+  frame('add', 'Add a new item', 1);
   if (S.cur) return review();
   const l = loc(S.spot), w = waiting();
-  main((w.length ? placeBanner(w) : '') +
-    '<div class="card"><h3 style="margin:0 0 4px">Unpacking a delivery?</h3><p class="muted" style="margin:0">Two photos per item: the front, then the back or side label. The app reads every detail it can (catalog, lot, CAS, sterility…), fills gaps from the lab\'s own records, and you check it. It stays NOT PHYSICALLY PRESENT until you print its QR label, stick it on, scan the drawer\'s label and then the item\'s.</p></div>' +
-    '<div class="sect"><span>Where are they going?</span></div>' +
-    '<button class="opt' + (S.spot ? '' : ' on') + '" data-act="scSpot" data-v=""><div class="thumb">✨</div><div style="text-align:left"><b>Suggest a spot for each item</b><div class="muted small">Next to similar things already in the lab</div></div></button>' +
-    (l ? '<div class="opt on">' + thumbHtml(locPhoto(l), '🗄') + '<div><b>✓ All into ' + esc(l.name) + '</b><div class="muted small">' + esc(l.area) + '</div></div></div>' : '') +
-    '<button class="sec full" data-act="scChoose">📍 Put them all in one drawer / shelf</button>' +
-    '<button class="bigbtn" style="margin-top:14px" data-act="scShot">📷 Scan the first item</button>' +
+  main(tip('start', 'New here? Adding an item takes about a minute. The app does the reading and typing for you.') +
+    '<div class="howto"><div class="hs"><span>1</span><div><b>Take 2 photos</b><small>The whole item, then its label</small></div></div>' +
+    '<div class="hs"><span>2</span><div><b>Check 3 things</b><small>Name, how many, where it goes</small></div></div>' +
+    '<div class="hs"><span>3</span><div><b>Put it away</b><small>Print its QR, stick it on, scan the drawer then the item</small></div></div></div>' +
+    (l ? '<div class="opt on">' + thumbHtml(locPhoto(l), '🗄') + '<div style="text-align:left"><b>Going into ' + esc(shortN(l)) + '</b><div class="muted small">' + esc(areaShort(l.area)) + ' · <a href="#" data-act="scSpot" data-v="">let the app choose instead</a></div></div></div>' : '') +
+    '<button class="bigbtn" data-act="scShot">📷 Start: take photo 1</button>' +
+    '<div class="row" style="margin-top:8px"><button class="sec" data-act="typeHere" data-loc="' + esc(S.spot) + '">✎ No photos? Type it in</button>' +
+    (l ? '' : '<button class="sec" data-act="scChoose">📍 All into one drawer</button>') + '</div>' +
+    (w.length ? '<button class="todo1 warn" style="margin-top:14px" data-go="#/inbox"><span class="e">📥</span><span class="t"><b>' + w.length + ' item' + (w.length > 1 ? 's' : '') + ' waiting to be put away</b><span>Tap one to print its label and place it</span></span><span class="n">›</span></button>' : '') +
     doneList());
 }
 function placeBanner(w) {
@@ -64,7 +67,7 @@ export function scanAt(locId) { S = { spot: locId || '', done: [], cur: null }; 
 export function typeNew(locId) {
   if (!S) S = { spot: '', done: [], cur: null };
   if (locId) S.spot = locId;
-  S.cur = { r: {}, photos: [], name: '', qty: 1, storage: 'Room', spot: S.spot || locId || '', match: null, d: { supplier: '', cat_no: '', model_no: '', lot_no: '', batch_no: '', cas_no: '', mol_wt: '', amount: '', purity: '', expiry: '', sample_type: '', sterile: '', dnase_free: '', wrapped: '', tc_treated: '', cap: '', properties: '', comment: '' }, from: {}, lookup: null, typed: true };
+  S.cur = { r: {}, photos: [], name: '', qty: 1, storage: 'Room', spot: S.spot || locId || '', match: null, d: { supplier: '', cat_no: '', model_no: '', lot_no: '', batch_no: '', cas_no: '', mol_wt: '', amount: '', purity: '', expiry: '', sample_type: '', sterile: '', dnase_free: '', wrapped: '', tc_treated: '', cap: '', properties: '', comment: '' }, from: {}, lookup: null, typed: true, showMore: true };
   if (location.hash !== '#/add/scan') go('#/add/scan'); else review();
 }
 act('scanHere', d => scanAt(d.loc));
@@ -85,29 +88,29 @@ export function addFromPhoto(file) {
 function shoot(first) {
   if (!D.aiEnabled) return toast('Turn on AI first (setup step 5) to scan items');
   let p1;
-  (first ? Promise.resolve(first) : takePhoto('Photo 1 of 2: the FRONT of the item, filling the frame')).then(prepPhoto).then(p => {
+  (first ? Promise.resolve(first) : takePhoto('PHOTO 1 of 2 · The whole item: fit all of it in the picture')).then(prepPhoto).then(p => {
     p1 = p;
     return new Promise(ok => {
-      sheet('<h3>Now the back or side label</h3><p class="muted">Turn the item so the catalog no., lot, expiry and properties (sterile, DNase/RNase free…) face the camera. Get close and hold still.</p>' +
-        '<button class="full green" id="p2Take">📷 Take photo 2</button><div class="gap8"></div><button class="sec full" id="p2Skip">Skip: everything is on the front</button>', { onClose: () => { if (!taking) ok(null); } });
+      sheet('<h3>Photo 2 of 2: the label</h3><div class="ph2"><span>🏷</span><p>Turn the item so the <b>small print</b> faces you: catalog no., lot, expiry, "sterile"… Get close (a hand away) and hold still.</p></div>' +
+        '<button class="full green" id="p2Take">📷 Take photo 2</button><div class="gap8"></div><button class="sec full" id="p2Skip">Skip: there is no other label</button>', { onClose: () => { if (!taking) ok(null); } });
       let taking = false;
-      $('p2Take').onclick = () => { taking = true; closeSheet(); takePhoto('Photo 2 of 2: the back / side label, close and flat').then(prepPhoto).then(ok, () => ok(null)); };
+      $('p2Take').onclick = () => { taking = true; closeSheet(); takePhoto('PHOTO 2 of 2 · The label: close up, flat, no glare').then(prepPhoto).then(ok, () => ok(null)); };
       $('p2Skip').onclick = () => closeSheet();
     });
   }).then(p2 => {
-    busy(true, 'Reading both sides…');
+    busy(true, 'The AI is reading your photos… (about 10 seconds)');
     const imgs = [img64(p1.full)];
     if (p2) imgs.push(img64(p2.full)); else if (p1.crop) imgs.push(img64(p1.crop));
     if (p2 && p2.crop) imgs.push(img64(p2.crop));
     return call('api_lens', { images: imgs, barcode: p1.barcode || (p2 && p2.barcode) || '' }, { timeout: 90000, ai: true }).then(r => {
       busy(false);
       const cold = COLD.indexOf(r.storage) >= 0 ? r.storage : 'Room';
-      let spot = S.spot;
-      if (!spot && cold === 'Room' && r.suggest && r.suggest.dry) { const t = r.suggest.dry.find(x => loc(x.locId)); if (t) spot = t.locId; }
+      let spot = S.spot, spotWhy = '';
+      if (!spot && cold === 'Room' && r.suggest && r.suggest.dry) { const t = r.suggest.dry.find(x => loc(x.locId)); if (t) { spot = t.locId; spotWhy = 'suggested' + (t.why ? ': ' + t.why : ''); } }
       const d = { supplier: r.company || r.brand || '', cat_no: r.cat_no || '', lot_no: r.lot_no || '', batch_no: r.batch_no || '', cas_no: r.cas_no || '', mol_wt: r.mol_wt || '',
         amount: r.amount || '', purity: r.purity || '', expiry: r.expiry || '', sample_type: r.sample_type || r.type || '', sterile: yn(r.sterile), dnase_free: yn(r.dnase_free), wrapped: yn(r.wrapped), model_no: r.model_no || '', tc_treated: yn(r.tc_treated), cap: /vent/i.test(r.cap || '') ? 'Vented' : /plug/i.test(r.cap || '') ? 'Plug seal' : '',
         properties: [].concat(r.properties || []).join(', '), comment: '' };
-      S.cur = { r, photos: [p1.full].concat(p2 ? [p2.full] : []), name: r.name || '', qty: Number(r.count) || 1, storage: cold, spot, match: null, d, from: {}, lookup: null };
+      S.cur = { r, photos: [p1.full].concat(p2 ? [p2.full] : []), name: r.name || '', qty: Number(r.count) || 1, storage: cold, spot, spotWhy, match: null, d, from: {}, lookup: null };
       if (location.hash !== '#/add/scan') go('#/add/scan'); else review();
       lookup();
     });
@@ -160,47 +163,70 @@ function paintLookup() {
     w.found ? '🌐 Filled from the web' + (w.match === 'similar' ? ' (a <b>similar</b> product, please check)' : '') + ': ' + (w.sources || []).slice(0, 2).map(s => '<a href="' + esc(s.uri) + '" target="_blank" rel="noopener">' + esc(s.title || 'source') + '</a>').join(', ') + '. Fields marked 🌐 came from there.' : '🌐 Nothing more found online for this catalog / model number.') + '</div>';
 }
 
+const TEMPS = [['Room', '🏠', 'Room temperature', 'Drawers & shelves'], ['4C', '🧊', 'Fridge', '4 °C'], ['-20C', '❄️', 'Freezer', '−20 °C'], ['-80C', '🥶', 'Deep freezer', '−80 °C']];
 function review() {
   const c = S.cur, r = c.r, l = loc(c.spot);
   const ms = (r.matches || []).map(m => item(m.id)).filter(Boolean).slice(0, 2);
-  frame('add', c.typed ? 'Add new item' : 'Scan new items', 1);
+  frame('add', c.typed ? 'Add new item' : 'Check and save', 1);
   const gs = (r.guesses || []).map(g => g.name).filter(n => n && n !== c.name).slice(0, 3);
-  const miss = FIELDS.filter(([k]) => !c.d[k]).length;
-  main((c.photos.length ? '<div class="scanrev2">' + c.photos.map(p => '<img src="' + p + '" alt="">').join('') + '</div>' :
-      (D.aiEnabled ? '<button class="bigbtn" data-act="scPhotos">📷 Take 2 photos: the AI reads the label</button><p class="muted small">Or type below. A name, catalog no., model no. or lot no. is looked up in the lab\'s records and on the manufacturer\'s page.</p>' : '')) +
-    (ms.length ? '<div class="sect"><span>Already in your lab: add to it?</span></div>' + ms.map(i => { const il = loc(i.locId); return '<button class="opt' + (c.match === i.id ? ' on' : '') + '" data-act="scMatch" data-id="' + esc(i.id) + '">' + thumbHtml('', icon(i.item)) + '<div style="text-align:left;min-width:0"><b>' + esc(i.item) + '</b><div class="muted small">' + esc(il ? shortN(il) + ' · ' + areaShort(il.area) : 'Needs a spot') + ' · ' + esc(i.qty === '' ? 'not counted' : i.qty + ' now') + '</div></div></button>'; }).join('') +
-      (c.match ? '<button class="sec sm" data-act="scMatch" data-id="">No, it\'s a new item</button>' : '') : '') +
+  const filled = FIELDS.filter(([k]) => c.d[k]).length + FLAGS.filter(([k]) => c.d[k]).length;
+  const aiTemp = COLD.indexOf(r.storage) >= 0 ? r.storage : (c.photos.length ? 'Room' : '');
+  const dup = ms.length && !c.match && !c.notDup;
+  main((c.photos.length ? tip('review', 'The AI filled this in from your photos. Just check the 3 questions below and tap Save. The details at the bottom are optional.') : '') +
+    (c.photos.length ? '<div class="scanrev2">' + c.photos.map(p => '<img src="' + p + '" alt="">').join('') + '</div>' :
+      (D.aiEnabled ? '<button class="bigbtn" data-act="scPhotos">📷 Take 2 photos: the AI fills this in</button><p class="muted small">Or type the name below. The app looks it up in the lab\'s records and online.</p>' : '')) +
+    /* the lab may already have it */
+    (ms.length ? '<div class="dupq' + (c.match ? ' yes' : c.notDup ? ' no' : '') + '"><b>' + (c.match ? '✓ Adding to the one the lab already has' : c.notDup ? '✓ Saving it as a new item' : 'Does the lab already have this?') + '</b>' +
+      (c.notDup ? '' : ms.map(i => { const il = loc(i.locId), ph = itemPhoto(i, 200); if (c.match && c.match !== i.id) return ''; return '<div class="dup1">' + (ph ? '<img src="' + esc(ph) + '" alt="">' : '<span class="e">' + icon(i.item) + '</span>') +
+        '<div style="min-width:0;flex:1"><b>' + esc(i.item) + '</b><div class="muted small">' + esc(il ? shortN(il) + ' · ' + areaShort(il.area) : 'No spot yet') + ' · ' + esc(i.qty === '' ? 'not counted' : i.qty + ' there now') + '</div></div>' +
+        (c.match ? '' : '<button class="green sm" data-act="scMatch" data-id="' + esc(i.id) + '">Same thing</button>') + '</div>'; }).join('')) +
+      (c.match ? '<button class="sec sm" data-act="scMatch" data-id="">No, it\'s different</button>' : c.notDup ? '<button class="sec sm" data-act="scDupUndo">Show the lab\'s similar items again</button>' : '<button class="sec full" data-act="scNotDup">No, this is a different item</button>') + '</div>' : '') +
+    /* 1 · what is it */
     (c.match ? '' :
-      '<label for="scName">Name</label><input id="scName" value="' + esc(c.name) + '">' +
-      (gs.length ? '<div class="chips">' + gs.map(g => '<button type="button" data-act="scName" data-n="' + esc(g) + '">' + esc(g) + '</button>').join('') + '</div>' : '')) +
-    '<label for="scQ">How many</label><div class="stepper"><button data-act="scQty" data-d="-1" aria-label="One less">−</button><input id="scQ" class="qtyin" type="number" inputmode="numeric" min="0" step="1" value="' + c.qty + '" aria-label="How many: type a number"><button data-act="scQty" data-d="1" aria-label="One more">＋</button></div>' +
+      '<div class="q3"><div class="qn">1</div><div class="qb"><label for="scName">What is it?</label><input id="scName" value="' + esc(c.name) + '" placeholder="e.g. 2 ml serological pipettes">' +
+      (gs.length ? '<div class="chips">' + gs.map(g => '<button type="button" data-act="scName" data-n="' + esc(g) + '">' + esc(g) + '</button>').join('') + '</div>' : '') + '</div></div>') +
+    /* 2 · how many */
+    '<div class="q3"><div class="qn">' + (c.match ? '1' : '2') + '</div><div class="qb"><label for="scQ">How many' + (c.match ? ' are you adding' : '') + '?</label><div class="muted small">Count them the way people take them: boxes, packs or bottles.</div>' +
+      '<div class="stepper"><button data-act="scQty" data-d="-1" aria-label="One less">−</button><input id="scQ" class="qtyin" type="number" inputmode="numeric" min="0" step="1" value="' + c.qty + '" aria-label="How many: type a number"><button data-act="scQty" data-d="1" aria-label="One more">＋</button></div></div></div>' +
+    /* 3 · where */
     (c.match ? '' :
-      '<div class="sect"><span>Details</span><span>' + (miss ? miss + ' empty' : 'all filled') + '</span></div>' +
+      '<div class="q3"><div class="qn">3</div><div class="qb"><label>Where does it go?</label>' +
+      '<div class="temps">' + TEMPS.map(([v, e, t, sub]) => '<button type="button" data-act="scTemp" data-s="' + v + '" class="tmp' + (v === c.storage ? ' on' : '') + '"><span class="e">' + e + '</span><b>' + t + '</b><small>' + sub + (aiTemp === v ? ' · AI pick' : '') + '</small></button>').join('') + '</div>' +
+      (c.storage === 'Room'
+        ? (l ? '<div class="spotpick"><span class="e">' + (l.type === 'Shelf' ? '📚' : '🗄') + '</span><div style="flex:1;min-width:0"><b>' + esc(shortN(l)) + '</b><div class="muted small">' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + (c.spotWhy ? ' · ' + esc(c.spotWhy.length > 70 ? c.spotWhy.slice(0, 68) + '…' : c.spotWhy) : '') + '</div></div><button class="sec sm" data-act="scWhere">Change</button></div>'
+            : '<div class="hint">Choose a drawer or shelf.</div>') +
+          '<div class="row" style="margin-top:8px"><button class="sec sm" data-act="scSpotScan">⌗ Scan the drawer in front of me</button><button class="sec sm" data-act="scWhere">📍 Pick from a list</button></div>' +
+          sugHtml(c)
+        : '<div class="hint">It goes to the lab\'s cold storage list (SUPPLY_SHEET), and the Data Matrix gives it a box position.</div>') +
+      '</div></div>') +
+    /* optional details */
+    (c.match ? '' :
+      '<details class="more"' + (c.showMore ? ' open' : '') + '><summary data-act="scMore">➕ More details (optional) <span class="muted small">' + (filled ? 'the AI filled ' + filled : 'catalog, lot, sterile…') + '</span></summary>' +
       '<div class="lk" id="lkMsg"></div>' +
       '<div class="dgrid">' + FIELDS.map(([k, lab]) => '<div class="df' + (c.d[k] ? (c.from[k] ? ' from' : '') : ' miss') + '"><label for="d_' + k + '">' + lab + (c.from[k] === 'web' ? ' 🌐' : '') + '</label><div class="dfin"><input id="d_' + k + '" data-k="' + k + '" value="' + esc(c.d[k]) + '" placeholder="not visible"' + (k === 'expiry' ? ' inputmode="numeric"' : '') + '>' +
         (k === 'cat_no' || k === 'model_no' || k === 'lot_no' ? '<button type="button" class="lkbtn" data-act="scLookup" aria-label="Search the lab\'s records by ' + lab + '">🔎</button>' : '') + '</div></div>').join('') + '</div>' +
       FLAGS.map(([k, lab]) => '<div class="flag"><span>' + lab + (c.from[k] ? ' <small class="fromtag">' + (c.from[k] === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + ['Yes', 'No', ''].map(v => '<button type="button" data-act="scFlag" data-k="' + k + '" data-v="' + v + '" class="' + (c.d[k] === v ? 'on' : '') + '">' + (v || '?') + '</button>').join('') + '</div></div>').join('') +
       '<div class="flag"><span>Cap' + (c.from.cap ? ' <small class="fromtag">' + (c.from.cap === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + [['Plug seal', 'Plug'], ['Vented', 'Vented'], ['', '?']].map(([v, t]) => '<button type="button" data-act="scFlag" data-k="cap" data-v="' + v + '" class="' + ((c.d.cap || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
       '<label for="d_properties">Other properties</label><input id="d_properties" data-k="properties" value="' + esc(c.d.properties) + '" placeholder="e.g. Non-pyrogenic, Low retention, Filtered">' +
-      '<label for="d_comment">Comment</label><input id="d_comment" data-k="comment" value="' + esc(c.d.comment) + '" placeholder="optional">' +
-      '<div class="sect"><span>Where it goes</span></div>' +
-      '<div class="seg">' + ['Room'].concat(COLD).map(s => '<button data-act="scTemp" data-s="' + s + '" class="' + (s === c.storage ? 'on' : '') + '">' + tempLabel(s) + '</button>').join('') + '</div>' +
-      (c.storage === 'Room' ? '<button class="opt' + (l ? ' on' : '') + '" data-act="scWhere" style="margin-top:10px">' + (l ? thumbHtml(locPhoto(l), '🗄') + '<div style="text-align:left"><b>📍 ' + esc(l.name) + '</b><div class="muted small">' + esc(l.area) + ' · tap to change</div></div>' : '<div class="thumb">📍</div><b>Choose a drawer / shelf</b>') + '</button>' +
-        sugHtml(c) +
-        '<div class="hint" style="margin-top:6px">Saved as NOT PHYSICALLY PRESENT. Next: print its QR label, stick it on, then scan the drawer\'s label and the item\'s.</div>'
-        : '<div class="hint">Goes to SUPPLY_SHEET and the Data Matrix, which gives it a box position.</div>')) +
-    '<div class="row" style="margin-top:12px"><button class="sec" data-act="scSkip">Skip</button><button class="green" data-act="scSave">✓ Save</button></div>' + doneList());
+      '<label for="d_comment">Comment</label><input id="d_comment" data-k="comment" value="' + esc(c.d.comment) + '" placeholder="optional"></details>') +
+    '<button class="bigbtn green" style="margin-top:14px" data-act="scSave">✓ Save' + (c.match ? ' (add ' + c.qty + ')' : '') + '</button>' +
+    '<button class="linkbtn" data-act="scSkip">Skip this item</button>' + doneList());
   paintLookup();
 }
+act('scMore', (d, el) => { const det = el.closest('details'); det.open = !det.open; if (S && S.cur) S.cur.showMore = det.open; });
+act('scNotDup', () => { keepAll(); S.cur.notDup = true; S.cur.match = null; review(); });
+act('scDupUndo', () => { keepAll(); S.cur.notDup = false; review(); });
+/* standing at the drawer: scan its label to choose it */
+act('scSpotScan', () => { keepAll(); scanLabel(id => { if (!S || !S.cur) return; S.cur.spot = id; S.cur.spotWhy = 'scanned'; S.cur.storage = 'Room'; review(); toast('📍 ' + shortN(loc(id))); }); });
 /** Spots whose description or contents match words in this item (never "recently used"). */
 function sugHtml(c) {
   const s = ((c.r.suggest && c.r.suggest.dry) || []).filter(x => loc(x.locId) && x.locId !== c.spot).slice(0, 3);
   if (!s.length) return '';
-  return '<div class="sugs"><div class="muted small">⭐ Matching drawers / shelves:</div>' + s.map(x => { const l = loc(x.locId);
+  return '<div class="sugs"><div class="muted small">⭐ Other good spots (next to similar things):</div>' + s.map(x => { const l = loc(x.locId);
     return '<button class="sug1" data-act="scSug" data-id="' + esc(x.locId) + '"><b>' + esc(shortN(l)) + '</b> <span class="muted small">' + esc(areaShort(l.area)) + '</span>' +
       (x.why ? '<div class="muted small">' + esc(x.why) + '</div>' : '') + '</button>'; }).join('') + '</div>';
 }
-act('scSug', d => { keepAll(); S.cur.spot = d.id; review(); });
+act('scSug', (d, el) => { keepAll(); S.cur.spot = d.id; const w = el.querySelector('.muted.small:last-child'); S.cur.spotWhy = 'suggested'; review(); });
 function keepAll() {
   const c = S.cur; if (!c) return;
   if ($('scName')) c.name = $('scName').value.trim();
@@ -213,7 +239,7 @@ act('scQty', d => { keepAll(); S.cur.qty = Math.max(0, S.cur.qty + Number(d.d));
 act('scTemp', d => { keepAll(); S.cur.storage = d.s; review(); });
 act('scFlag', d => { keepAll(); S.cur.d[d.k] = d.v; delete S.cur.from[d.k]; review(); });
 act('scLookup', () => lookup(true));
-act('scWhere', () => { keepAll(); pickLocation('Where does it go?', null, id => { S.cur.spot = id; review(); }, S.cur.name); });
+act('scWhere', () => { keepAll(); pickLocation('Where does it go?', null, id => { S.cur.spot = id; S.cur.spotWhy = ''; review(); }, S.cur.name); });
 act('scSave', () => save());
 
 function save() {
