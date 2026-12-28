@@ -45,14 +45,22 @@ function itemPop(id) {
     (l ? '<span class="where">📍 ' + esc(shortN(l)) + ' · ' + esc(areaShort(l.area)) + '</span>' : '') + '<div class="stline">' + statusHtml(i) + '</div>' +
     (notPresent(i) ? '<button class="full green" data-go="#/place/' + esc(id) + '">📥 Print label & physically enter it</button>' : '') + detailsHtml(i) +
     (i.d && i.d.printed_at ? '<p class="muted small">🏷 QR label printed ' + esc(i.d.printed_at) + (i.d.printed_by ? ' by ' + esc(i.d.printed_by) : '') + '</p>' : '') +
-    '<div class="stepper"><button data-act="step" data-id="' + esc(id) + '" data-d="-1" aria-label="One less">−</button><div style="text-align:center"><b id="pQ">' + (q === null ? '?' : q) + '</b><div class="muted small" id="pQs">' + (q === null ? 'not counted yet' : 'in stock') + '</div></div><button data-act="step" data-id="' + esc(id) + '" data-d="1" aria-label="One more">＋</button></div>' +
+    '<div class="stepper"><button data-act="step" data-id="' + esc(id) + '" data-d="-1" aria-label="One less">−</button><div style="text-align:center"><input id="pQ" class="qtyin" type="number" inputmode="numeric" min="0" step="1" data-id="' + esc(id) + '" value="' + (q === null ? '' : q) + '" placeholder="?" aria-label="Count: type a number"><div class="muted small" id="pQs">' + (q === null ? 'not counted yet' : 'in stock') + '</div></div><button data-act="step" data-id="' + esc(id) + '" data-d="1" aria-label="One more">＋</button></div>' +
     '<div class="acts2"><button data-act="took" data-id="' + esc(id) + '">✋ Took one</button><button class="sec" data-act="move" data-id="' + esc(id) + '">↔ Move</button>' +
     '<button class="sec" data-act="recount" data-id="' + esc(id) + '">' + (D.aiEnabled ? '📷 Recount' : '# Count') + '</button><button class="sec" data-act="more" data-id="' + esc(id) + '">⋯ More</button></div>' +
     (i.updated ? '<p class="muted small" style="margin:10px 0 0">Updated ' + esc(i.updated) + (i.by ? ' by ' + esc(i.by) : '') + '</p>' : ''));
 }
 const DLAB = { supplier: 'Supplier', cat_no: 'Catalog No.', model_no: 'Model No.', tc_treated: 'TC treated', cap: 'Cap', lot_no: 'Lot No.', batch_no: 'Batch No.', cas_no: 'CAS No.', mol_wt: 'Mol. Wt', amount: 'Amount', purity: 'Purity', expiry: 'Expiry', sample_type: 'Type', sterile: 'Sterile', dnase_free: 'DNase/RNase free', wrapped: 'Individually wrapped', properties: 'Properties', comment: 'Comment', added: 'Added' };
 function detailsHtml(i) { const d = i.d || {}, ks = Object.keys(DLAB).filter(k => d[k]); return ks.length ? '<dl class="dlist">' + ks.map(k => '<dt>' + DLAB[k] + '</dt><dd>' + esc(d[k]) + '</dd>').join('') + '</dl>' : ''; }
-const refreshPop = id => { const i = item(id); if (i && $('pQ')) { $('pQ').textContent = i.qty === '' ? '?' : i.qty; $('pQs').textContent = 'saving…'; } };
+const refreshPop = id => { const i = item(id); if (i && $('pQ')) { $('pQ').value = i.qty === '' ? '' : i.qty; $('pQs').textContent = 'saving…'; } };
+/* type the count straight in (Enter or leaving the box saves it) */
+document.addEventListener('change', e => {
+  if (e.target.id !== 'pQ') return;
+  const id = e.target.dataset.id, v = e.target.value.trim();
+  if (v === '' || !/^\d+$/.test(v)) return;
+  needName(() => { change('api_updateItem', { itemId: id, qty: Number(v), who: WHO }); refreshPop(id); });
+});
+document.addEventListener('keydown', e => { if (e.target.id === 'pQ' && e.key === 'Enter') e.target.blur(); });
 
 act('pop', d => itemPop(d.id));
 act('locEnter', d => enterAt(d.id));
