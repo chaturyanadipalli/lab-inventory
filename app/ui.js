@@ -37,6 +37,7 @@ export function show() {
     const same = current && current.h === h;
     const spot = x => x.replace(/^(\/loc\/[^/]+).*/, '$1');
     document.body.classList.toggle('still', !!current && spot(current.h) === spot(h));   // same drawer again: no opening animation
+    if (!document.body.classList.contains('still')) { document.body.classList.remove('nav-in'); void document.body.offsetWidth; document.body.classList.add('nav-in'); }   // a gentle fade into a new screen
     current = { h, r, args: m.slice(1), depth: r.opts.depth || 0 };
     if (!same) window.scrollTo(0, 0);
     r.render.apply(null, m.slice(1));

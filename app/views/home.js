@@ -1,6 +1,7 @@
 /* Home (Find): search, Scan / Add / Lab map, what needs attention, the lab map, recently changed. Also the "running low" list. */
 import { $, $$, esc, greet, plural, debounce, COLOUR_GAUGE, areaShort } from '../util.js';
 import { D, loc, inbox, byCode, item } from '../store.js';
+import { notPresent } from './physical.js';
 import { route, frame, main, act, go, WHO, busy, fail, sheet, closeSheet } from '../ui.js';
 import { call } from '../api.js';
 import { scanLabel, scanBarcode } from '../camera.js';
@@ -28,11 +29,12 @@ function home() {
     '<div id="results"></div><div id="homeQuick">' +
     '<div class="acts3">' +
     '<button class="act3 dark" data-act="scanAny"><span class="e">⌗</span><b>Scan</b><span>Label, barcode or anything</span></button>' +
-    '<button class="act3 green" data-act="scanNew"><span class="e">📦</span><b>Add new items</b><span>Photo by photo</span></button>' +
+    '<button class="act3 green" data-act="scanNew"><span class="e">📦</span><b>Add a new item</b><span>2 photos, the app does the rest</span></button>' +
     '<button class="act3" data-act="mapPop"><span class="e">🗺</span><b>Lab map</b><span>Every drawer & shelf</span></button></div>' +
     '<button class="sec full" data-act="newLoc" data-t="Drawer" style="margin-top:8px">＋ Create a new drawer / shelf</button>' +
     installCard() +
     '<div class="sect"><span>Needs attention</span></div><div class="todo">' +
+    (D.items.some(notPresent) ? '<button class="todo1 warn" data-go="#/inbox"><span class="e">📥</span><span class="t"><b>Put items away</b><span>Added but not on their shelf yet: print, stick, scan</span></span><span class="n">' + D.items.filter(notPresent).length + '</span></button>' : '') +
     (low.length ? '<button class="todo1 warn" data-go="#/low"><span class="e">⚠️</span><span class="t"><b>Running low</b><span>' + plural(low.length, 'item') + ' at or below their warning level</span></span><span class="n">' + low.length + '</span></button>' : '') +
     (nIn ? '<button class="todo1 warn" data-go="#/inbox"><span class="e">📍</span><span class="t"><b>New purchases to put away</b><span>Pick a drawer or shelf for each</span></span><span class="n">' + nIn + '</span></button>' : '') +
     '<button class="todo1' + (coldWaiting ? ' warn' : '') + '" data-go="#/cold" id="coldRow"><span class="e">❄️</span><span class="t"><b>Cold items</b><span id="coldWaitN">' + (coldWaiting ? coldWaiting + ' waiting for a box' : '4°C · −20°C · −80°C') + '</span></span><span class="n" id="coldN">' + (coldWaiting || '›') + '</span></button>' +

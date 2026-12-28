@@ -7,6 +7,7 @@ import { takePhoto, toJpeg, img64, b64, scanLabel } from '../camera.js';
 import { pickLocation } from './picker.js';
 import { notPresent, statusHtml, enterAt } from './physical.js';
 import { areaHash } from './places.js';
+import { tip } from './tips.js';
 
 const qrSrc = l => (l.code && D.qrBase ? D.qrBase + l.code : location.origin + location.pathname + '?loc=' + encodeURIComponent(l.id));
 
@@ -54,7 +55,7 @@ function putAwayHtml(i) {
   const id = i.id, l = loc(i.locId), dn = l ? shortN(l) : 'its spot', st = stepsOf(id), d = i.d || {};
   const printed = !!(d.printed_at || st.p), stuck = printed && !!st.s;
   const tick = (on, act, dis, lab) => '<button class="tick' + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (dis ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(lab) + '">' + (on ? '✓' : '') + '</button>';
-  return '<div class="putaway"><div class="pah">Put it away: 3 steps</div>' +
+  return '<div class="putaway"><div class="pah">Put it away: 3 steps</div>' + tip('putaway', 'Saved! It is not on the shelf yet. Do these 3 steps in order: tick each one as you finish it.') +
     '<div class="pstep' + (printed ? ' done' : '') + '">' + tick(printed, 'paPrinted', false, 'Label printed') + '<div><b>1. Print its QR label</b><div class="muted small">' + (d.printed_at ? 'Printed ' + esc(d.printed_at) + (d.printed_by ? ' by ' + esc(d.printed_by) : '') : printed ? 'Sent to the printer.' : 'On the Zebra. Tick when it is printed.') + '</div>' +
       '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="paPrint" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + (d.printed_at ? '' : '&print=1') + '" target="_blank">🖨 ' + (printed ? 'Print again' : 'Print label') + '</a></div></div>' +
     '<div class="pstep' + (stuck ? ' done' : '') + (printed ? '' : ' dim') + '">' + tick(stuck, 'paStuck', !printed, 'Label stuck on') + '<div><b>2. Stick it on the item</b><div class="muted small">Somewhere flat. Tick when it is on.</div></div></div>' +
