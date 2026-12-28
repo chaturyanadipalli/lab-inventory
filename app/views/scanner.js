@@ -9,8 +9,7 @@ import { findCard } from './parts.js';
 import { lensOnFile } from './lens.js';
 import { addWithBarcode } from './add.js';
 import { spotMenu } from './physical.js';
-import { addFromPhoto } from './scan.js';
-import { startAdd } from './add.js';
+import { addFromPhoto, typeNew } from './scan.js';
 
 export function openScanner() {
   scanAny({
@@ -19,7 +18,7 @@ export function openScanner() {
     barcode: showBarcode,
     photo: f => lensOnFile({ mode: 'find' }, f),
     add: f => addFromPhoto(f),
-    type: () => startAdd({})
+    type: () => typeNew('')
   });
 }
 
