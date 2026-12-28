@@ -169,6 +169,10 @@ function review() {
   const ms = (r.matches || []).map(m => item(m.id)).filter(Boolean).slice(0, 2);
   frame('add', c.typed ? 'Add new item' : 'Check and save', 1);
   const gs = (r.guesses || []).map(g => g.name).filter(n => n && n !== c.name).slice(0, 3);
+  const gconf = n => { const g = (r.guesses || []).find(x => x.name === n); return g && g.confidence != null ? Math.round(Number(g.confidence)) : null; };
+  const top = c.photos.length ? (gconf(c.name) != null ? gconf(c.name) : ({ high: 90, medium: 70, low: 40 })[r.confidence] || null) : null;
+  const mconf = id => { const m = (r.matches || []).find(x => x.id === id); return m && m.confidence != null ? Math.round(m.confidence) : null; };
+  const confPill = p => '<span class="conf ' + (p >= 80 ? 'hi' : p >= 50 ? 'mid' : 'lo') + '">' + p + '%</span>';
   const filled = FIELDS.filter(([k]) => c.d[k]).length + FLAGS.filter(([k]) => c.d[k]).length;
   const aiTemp = COLD.indexOf(r.storage) >= 0 ? r.storage : (c.photos.length ? 'Room' : '');
   const dup = ms.length && !c.match && !c.notDup;
@@ -178,13 +182,13 @@ function review() {
     /* the lab may already have it */
     (ms.length ? '<div class="dupq' + (c.match ? ' yes' : c.notDup ? ' no' : '') + '"><b>' + (c.match ? '✓ Adding to the one the lab already has' : c.notDup ? '✓ Saving it as a new item' : 'Does the lab already have this?') + '</b>' +
       (c.notDup ? '' : ms.map(i => { const il = loc(i.locId), ph = itemPhoto(i, 200); if (c.match && c.match !== i.id) return ''; return '<div class="dup1">' + (ph ? '<img src="' + esc(ph) + '" alt="">' : '<span class="e">' + icon(i.item) + '</span>') +
-        '<div style="min-width:0;flex:1"><b>' + esc(i.item) + '</b><div class="muted small">' + esc(il ? shortN(il) + ' · ' + areaShort(il.area) : 'No spot yet') + ' · ' + esc(i.qty === '' ? 'not counted' : i.qty + ' there now') + '</div></div>' +
+        '<div style="min-width:0;flex:1"><b>' + esc(i.item) + '</b>' + (mconf(i.id) != null ? ' ' + confPill(mconf(i.id)) + '<span class="muted small"> match</span>' : '') + '<div class="muted small">' + esc(il ? shortN(il) + ' · ' + areaShort(il.area) : 'No spot yet') + ' · ' + esc(i.qty === '' ? 'not counted' : i.qty + ' there now') + '</div></div>' +
         (c.match ? '' : '<button class="green sm" data-act="scMatch" data-id="' + esc(i.id) + '">Same thing</button>') + '</div>'; }).join('')) +
       (c.match ? '<button class="sec sm" data-act="scMatch" data-id="">No, it\'s different</button>' : c.notDup ? '<button class="sec sm" data-act="scDupUndo">Show the lab\'s similar items again</button>' : '<button class="sec full" data-act="scNotDup">No, this is a different item</button>') + '</div>' : '') +
     /* 1 · what is it */
     (c.match ? '' :
-      '<div class="q3"><div class="qn">1</div><div class="qb"><label for="scName">What is it?</label><input id="scName" value="' + esc(c.name) + '" placeholder="e.g. 2 ml serological pipettes">' +
-      (gs.length ? '<div class="chips">' + gs.map(g => '<button type="button" data-act="scName" data-n="' + esc(g) + '">' + esc(g) + '</button>').join('') + '</div>' : '') + '</div></div>') +
+      '<div class="q3"><div class="qn">1</div><div class="qb"><label for="scName">What is it?' + (top != null && c.name ? ' <span class="aisure">🤖 AI is ' + confPill(top) + ' sure' + (top < 60 ? ': please check' : '') + '</span>' : '') + '</label><input id="scName" value="' + esc(c.name) + '" placeholder="e.g. 2 ml serological pipettes">' +
+      (gs.length ? '<div class="chips">' + gs.map(g => '<button type="button" data-act="scName" data-n="' + esc(g) + '">' + esc(g) + (gconf(g) != null ? ' ' + confPill(gconf(g)) : '') + '</button>').join('') + '</div>' : '') + '</div></div>') +
     /* 2 · how many */
     '<div class="q3"><div class="qn">' + (c.match ? '1' : '2') + '</div><div class="qb"><label for="scQ">How many' + (c.match ? ' are you adding' : '') + '?</label><div class="muted small">Count them the way people take them: boxes, packs or bottles.</div>' +
       '<div class="stepper"><button data-act="scQty" data-d="-1" aria-label="One less">−</button><input id="scQ" class="qtyin" type="number" inputmode="numeric" min="0" step="1" value="' + c.qty + '" aria-label="How many: type a number"><button data-act="scQty" data-d="1" aria-label="One more">＋</button></div></div></div>' +
