@@ -102,20 +102,38 @@ const jsqrReady = () => JSQR_P || (JSQR_P = loadScript(JSQR).catch(e => { JSQR_P
 /* the looks a reader takes at one picture: [part of the middle (0 = all), longest side in px, inversion] */
 const LOOKS = [[0, 960, 'dontInvert'], [0.62, 900, 'dontInvert'], [0, 1280, 'dontInvert'], [0.85, 1280, 'attemptBoth'], [0.4, 760, 'dontInvert'], [0, 640, 'dontInvert']];
 const PHOTO_LOOKS = [[0, 1600, 'attemptBoth'], [0, 1000, 'attemptBoth'], [0.6, 1400, 'attemptBoth'], [0, 640, 'attemptBoth'], [0.35, 1000, 'attemptBoth']];
-/* ZXing (C++ compiled to WebAssembly), kept with the app: fast and strong on phones without a built-in reader (iPhone). */
-const ZX_JS = new URL('app/vendor/zxing-reader.js', document.baseURI).href, ZX_WASM = new URL('app/vendor/zxing_reader.wasm', document.baseURI).href;
-let ZX_P = null;
-const zxingReady = () => ZX_P || (ZX_P = loadScript(ZX_JS).then(() => window.ZXingWASM.prepareZXingModule({ overrides: { locateFile: (f, pre) => (/\.wasm$/.test(f) ? ZX_WASM : pre + f) }, fireImmediately: true }))
-  .then(() => true).catch(e => { ZX_P = null; throw e; }));
-/** Gets the QR reader ready in the background, so the first scan starts at once. */
+/* ZXing (C++ compiled to WebAssembly), kept with the app: fast and strong on phones without a built-in reader (iPhone).
+   It runs in a background worker, so the camera picture and the buttons never freeze while it reads. */
+const ZX_WORKER = new URL('app/vendor/qr-worker.js', document.baseURI).href;
+let ZW = null, ZW_N = 0, ZX_P = null;
+const ZW_WAIT = new Map();
+function zworker() {
+  if (ZW) return ZW;
+  ZW = new Worker(ZX_WORKER);
+  ZW.onmessage = e => { const p = ZW_WAIT.get(e.data.id); if (!p) return; ZW_WAIT.delete(e.data.id); clearTimeout(p.t); if (e.data.error) p.bad(new Error(e.data.error)); else p.ok(e.data); };
+  ZW.onerror = () => { ZW_WAIT.forEach(p => { clearTimeout(p.t); p.bad(new Error('reader stopped')); }); ZW_WAIT.clear(); ZW = null; ZX_P = null; };
+  return ZW;
+}
+/** Sends pixels to the worker (moved, not copied). Resolves {text, format}. */
+const zdecode = (img, opts, ms) => new Promise((ok, bad) => {
+  const id = ++ZW_N, w = zworker();
+  const t = setTimeout(() => { if (ZW_WAIT.delete(id)) bad(new Error('slow')); }, ms || 6000);
+  ZW_WAIT.set(id, { ok, bad, t });
+  w.postMessage({ id, img, opts }, img ? [img.data.buffer] : []);
+});
+const zxingReady = () => ZX_P || (ZX_P = (window.Worker ? zdecode(null, {}, 20000) : Promise.reject(new Error('no workers'))).then(() => true).catch(e => { ZX_P = null; throw e; }));
+/** Gets the QR reader ready in the background (in its worker), so the first scan starts at once. */
 export function warmScanner() {
-  if ('BarcodeDetector' in window) return;
+  if ('BarcodeDetector' in window || !window.Worker) return;
   const go = () => zxingReady().catch(() => {});
   if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
 }
-const ZX_OPTS = { formats: ['QRCode'], tryHarder: true, tryInvert: true, tryRotate: true, maxNumberOfSymbols: 1 };
+/* live frames: quick settings; still photos: everything */
+const ZX_LIVE = { formats: ['QRCode'], tryHarder: true, tryInvert: false, tryRotate: false, tryDownscale: true, maxNumberOfSymbols: 1 };
+const ZX_PHOTO = { formats: ['QRCode'], tryHarder: true, tryInvert: true, tryRotate: true, tryDownscale: true, maxNumberOfSymbols: 1 };
+const ZX_ANY = { formats: ['QRCode', 'DataMatrix', 'Code128', 'EAN13', 'EAN8', 'UPCA', 'UPCE', 'Code39', 'ITF'], tryHarder: true, tryInvert: false, tryRotate: true, tryDownscale: true, textMode: 'Plain', maxNumberOfSymbols: 1 };
 /* the looks the fast reader takes, in turn: whole frame, then a closer middle */
-const ZLOOKS = [[0, 1280], [0.6, 900]];
+const ZLOOKS = [[0, 960], [0.6, 720]];
 /** A QR reader: read(src) for camera frames (one quick look per call, taking turns), read.all(src) for a still photo (every look).
     Order of preference: the phone's own reader, then ZXing (WebAssembly), then jsQR. */
 async function qrReader() {
@@ -125,6 +143,7 @@ async function qrReader() {
   }
   if (!bd) { try { zx = await zxingReady(); } catch (e) { zx = false; } }
   if (!bd && !zx) { await jsqrReady(); jq = !!window.jsQR; }
+  window.__qrEngine = bd ? 'native' : zx ? 'zxing-worker' : 'jsqr';
   const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
   const pixels = (src, crop, max) => {
     const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
@@ -134,19 +153,19 @@ async function qrReader() {
     ctx.drawImage(src, (w - rw) / 2, (h - rh) / 2, rw, rh, 0, 0, c.width, c.height);
     return ctx.getImageData(0, 0, c.width, c.height);
   };
-  const zlook = async (src, L) => { const d = pixels(src, L[0], L[1]); if (!d) return null; const r = await window.ZXingWASM.readBarcodes(d, ZX_OPTS); const ok = r.find(x => x.isValid && x.text); return ok ? ok.text : null; };
+  const zlook = async (src, L, opts) => { const d = pixels(src, L[0], L[1]); if (!d) return null; return (await zdecode(d, opts || ZX_LIVE)).text; };
   const jlook = (src, L) => { const d = pixels(src, L[0], L[1]); if (!d) return null; const r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: L[2] }); return r && r.data; };
   const native = async src => { try { const r = await bd.detect(src); return (r[0] && r[0].rawValue) || null; } catch (e) { return null; } };
   let n = 0;
   const read = async src => {
     n++;
     if (bd) return native(src);
-    if (zx) return zlook(src, ZLOOKS[n % ZLOOKS.length]);
+    if (zx) return zlook(src, ZLOOKS[n % ZLOOKS.length]).catch(() => null);
     return jlook(src, LOOKS[n % LOOKS.length]);
   };
   read.all = async src => {
     if (bd) { const t = await native(src); if (t) return t; }
-    if (zx || (zx = await zxingReady().catch(() => false))) { for (const L of [[0, 2400], [0, 1200], [0.6, 1600]]) { const t = await zlook(src, L); if (t) return t; } }
+    if (zx || (zx = await zxingReady().catch(() => false))) { for (const L of [[0, 2400], [0, 1200], [0.6, 1600]]) { const t = await zlook(src, L, ZX_PHOTO).catch(() => null); if (t) return t; } }
     try { await jsqrReady(); for (const L of PHOTO_LOOKS) { const r = jlook(src, L); if (r) return r; } } catch (e) { /* no jsQR */ }
     return null;
   };
@@ -394,6 +413,13 @@ export async function prepPhoto(file) {
     out.crop = k.toDataURL('image/jpeg', 0.9);
   }
   try {
+    if (window.Worker && await zxingReady().then(() => true, () => false)) {     // in the background: the screen stays smooth
+      const b = Math.min(1, 1600 / Math.max(W, H)), z = document.createElement('canvas'); z.width = Math.round(W * b); z.height = Math.round(H * b);
+      const zc = z.getContext('2d', { willReadFrequently: true }); zc.drawImage(img, 0, 0, z.width, z.height);
+      const r = await zdecode(zc.getImageData(0, 0, z.width, z.height), Object.assign({}, ZX_ANY, { formats: ZX_ANY.formats.filter(f => f !== 'QRCode'), tryInvert: true }), 5000).catch(() => null);
+      if (r && r.text) out.barcode = r.text;
+      return out;
+    }
     await Promise.race([loadZXing(), new Promise(ok => setTimeout(ok, 2500))]);
     if (window.ZXing) {
       const b = Math.min(1, 1600 / Math.max(W, H)), z = document.createElement('canvas'); z.width = Math.round(W * b); z.height = Math.round(H * b);
@@ -420,6 +446,17 @@ async function anyReader() {
         return async src => { const r = (await d.detect(src))[0]; return r ? { text: r.rawValue, format: String(r.format).toUpperCase() } : null; };
       }
     } catch (e) { /* fall back */ }
+  }
+  if (window.Worker && await zxingReady().then(() => true, () => false)) {
+    const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
+    const FMT = { QRCode: 'QR_CODE', DataMatrix: 'DATA_MATRIX', Code128: 'CODE_128', EAN13: 'EAN_13', EAN8: 'EAN_8', UPCA: 'UPC_A', UPCE: 'UPC_E', Code39: 'CODE_39', ITF: 'ITF' };
+    return async v => {
+      const vw = v.videoWidth, vh = v.videoHeight; if (!vw) return null;
+      const s = Math.min(1, 1100 / Math.max(vw, vh)); c.width = Math.round(vw * s); c.height = Math.round(vh * s);
+      ctx.drawImage(v, 0, 0, c.width, c.height);
+      const r = await zdecode(ctx.getImageData(0, 0, c.width, c.height), ZX_ANY).catch(() => null);
+      return r && r.text ? { text: r.text, format: FMT[r.format] || String(r.format || '').toUpperCase() } : null;
+    };
   }
   const [qr] = await Promise.all([qrReader(), loadZXing().catch(() => null)]);
   const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });

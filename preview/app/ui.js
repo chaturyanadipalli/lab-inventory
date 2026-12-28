@@ -35,6 +35,8 @@ export function show() {
     const m = h.match(r.re);
     if (!m) continue;
     const same = current && current.h === h;
+    const spot = x => x.replace(/^(\/loc\/[^/]+).*/, '$1');
+    document.body.classList.toggle('still', !!current && spot(current.h) === spot(h));   // same drawer again: no opening animation
     current = { h, r, args: m.slice(1), depth: r.opts.depth || 0 };
     if (!same) window.scrollTo(0, 0);
     r.render.apply(null, m.slice(1));
@@ -49,6 +51,7 @@ export function redraw() {
   missed = true;
   if (!current || !current.r.opts.live || $('sheet') || $('busy') || document.querySelector('.scanner') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
   missed = false;
+  document.body.classList.add('still');          // fresh data, same screen: draw it without animations
   const y = window.scrollY;
   current.r.render.apply(null, current.args);
   window.scrollTo(0, y);

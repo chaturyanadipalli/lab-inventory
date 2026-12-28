@@ -415,3 +415,5 @@ html.big nav button { font-size:12.5px; }
 .tick.on { background:#16a34a; border-color:#16a34a; }
 .tick.num { color:#334155; font-size:15px; border-style:dashed; }
 .tick:disabled { opacity:.6; }
+/* redrawing the same screen with new data: no slide-in or pop animations, so it updates in place */
+.still .tray, .still .sview, .still .it, .still .dot, .still .card { animation:none !important; }
