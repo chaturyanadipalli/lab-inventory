@@ -405,3 +405,13 @@ html.big nav button { font-size:12.5px; }
 .typecode input { flex:1; min-width:0; font-size:16px; text-transform:uppercase; }
 .typecode button { flex:none; }
 .scanner [data-act2]:empty { display:none; }
+/* put it away, on the item card */
+.putaway { margin:10px 0 4px; padding:12px; border:2px solid #fecaca; background:#fff7f7; border-radius:14px; display:grid; gap:12px; }
+.putaway .pah { font-weight:800; }
+.pstep { display:flex; gap:12px; align-items:flex-start; }
+.pstep.dim { opacity:.5; }
+.pstep .btn, .pstep button.green { margin-top:8px; display:inline-block; }
+.tick { flex:none; width:34px; height:34px; min-height:0; padding:0 !important; border-radius:10px; border:2px solid #94a3b8; background:#fff; color:#fff; font-size:20px; font-weight:900; display:grid; place-items:center; }
+.tick.on { background:#16a34a; border-color:#16a34a; }
+.tick.num { color:#334155; font-size:15px; border-style:dashed; }
+.tick:disabled { opacity:.6; }

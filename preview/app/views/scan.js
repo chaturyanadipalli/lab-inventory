@@ -13,6 +13,7 @@ import { takePhoto, prepPhoto, img64, scanLabel } from '../camera.js';
 import { pickLocation } from './picker.js';
 import { notPresent, enterAt } from './physical.js';
 import { thumbHtml } from './parts.js';
+import { openItem } from './loc.js';
 
 let S = null;          // this unpacking session: {spot, done: [], cur}
 const COLD = ['4C', '-20C', '-80C'];
@@ -236,7 +237,8 @@ function save() {
       change('api_addItem', { id, locId: c.spot, place: true, item: c.name, description: desc, qty: c.qty, photos, who: WHO, company: d.supplier, cat_no: d.cat_no, amount: d.amount, tags: r.tags || '', d, note: 'Scan new items' });
       S.done.push({ name: c.name, qty: c.qty, id, where: 'NOT PHYSICALLY PRESENT · goes in ' + shortN(loc(c.spot)) });
       S.cur = null;
-      placeNow(id);
+      toast('✅ Saved in ' + shortN(loc(c.spot)) + '. Now: print, stick, place.');
+      openItem(id);                 // straight to its drawer / shelf, its card open with the 3 steps
     } else {
       const entry = { name: c.name, qty: c.qty, where: tempLabel(c.storage) + ' · sending…' };
       S.done.push(entry);
@@ -253,20 +255,7 @@ function save() {
 
 /* ---------- put it away: print the label, stick it on, scan the spot, scan the item ---------- */
 function placeNow(id) {
-  const i = item(id), l = i && loc(targetOf(i));
-  if (!i || !l) return S ? startView() : go('#/inbox');
-  if (!notPresent(i)) { toast('✅ ' + i.item + ' is already PHYSICALLY PRESENT'); return go('#/item/' + id, true); }
-  const dn = shortN(l), d = i.d || {}, printed = !!d.printed_at || PRINTED.has(id);
-  frame('add', 'Put it away', 1);
-  main('<div class="card pad"><h2 style="margin:0 0 2px">' + esc(i.item) + '</h2><p class="small" style="margin:0 0 4px"><span class="npp">⛔ NOT PHYSICALLY PRESENT</span></p><p class="muted small" style="margin:0 0 12px">Assigned to <b>' + esc(dn) + '</b> · ' + esc(areaShort(l.area)) + (l.code ? ' · label ' + esc(l.code) : '') + '</p>' +
-    '<div class="steps">' +
-    '<div class="step' + (printed ? ' done' : '') + '"><span class="sn">' + (printed ? '✓' : '1') + '</span><div><b>Print its QR label</b><div class="muted small">' + (d.printed_at ? 'Label already printed ' + esc(d.printed_at) + (d.printed_by ? ' by ' + esc(d.printed_by) : '') + '.' : printed ? 'Sent to the printer.' : 'On the Zebra. One label for this item.') + '</div>' +
-      '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="printLbl" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + (printed ? '' : '&print=1') + '" target="_blank">🖨 ' + (printed ? 'Print again…' : 'Print label') + '</a></div></div>' +
-    '<div class="step' + (printed ? '' : ' dim') + '"><span class="sn">2</span><div><b>Stick it on the item</b><div class="muted small">Somewhere flat and easy to scan.</div></div></div>' +
-    '<div class="step' + (printed ? '' : ' dim') + '"><span class="sn">3</span><div><b>At ' + esc(dn) + ': scan its label, then the item\'s label</b><div class="muted small">The status changes to PHYSICALLY PRESENT the moment the item\'s label is read.</div></div></div>' +
-    '</div><button class="bigbtn" data-act="placeScan" data-loc="' + esc(l.id) + '" data-i="' + esc(id) + '">⌗ Scan ' + esc(dn) + '\'s label</button></div>' +
-    (S ? '<button class="sec full" data-act="placeLater">Scan the next item first (put this away later)</button>' +
-      '<p class="muted small center">Doing a whole delivery? Scan everything first, then More › Print item labels prints them all. Then at each drawer: scan its label › Physically enter item › scan each item.</p>' : ''));
+  return openItem(id);         // put-away now happens on the item's card, in its drawer / shelf
 }
 const PRINTED = new Set();
 act('printLbl', (d, el) => { window.open(el.href, '_blank'); PRINTED.add(d.id); setTimeout(() => { if (location.hash === '#/place/' + d.id || location.hash === '#/add/scan') placeNow(d.id); }, 300); });

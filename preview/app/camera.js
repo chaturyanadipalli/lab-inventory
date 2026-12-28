@@ -1,6 +1,6 @@
 /* Camera: the in-app photo taker, the drawer-label QR scanner, product barcodes, and photo preparation for the lens. */
 import { $, esc, loadScript } from './util.js';
-import { toast } from './ui.js';
+import { toast, redraw } from './ui.js';
 import { loc, byCode } from './store.js';
 
 const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
@@ -13,6 +13,7 @@ export function stopScan() {
   if (SCAN.stream) SCAN.stream.getTracks().forEach(t => t.stop());
   if (SCAN.el) SCAN.el.remove();
   SCAN = null;
+  setTimeout(redraw, 0);           // the screen behind catches up with what changed while scanning
 }
 function overlay(inner) {
   stopScan();
