@@ -74,30 +74,42 @@ export function nextName(type, area) {
   const nums = names.map(n => new RegExp('^' + word + '\\s+(\\d+)$', 'i').exec(n)).filter(Boolean).map(m => Number(m[1]));
   return word + ' ' + ((nums.length ? Math.max.apply(null, nums) : 0) + 1);
 }
+/** A typed area name -> the lab's existing area when it is the same place written differently ("aisle2" -> "Lab Aisle 2"). */
+export function canonArea(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  const norm = x => String(x).toLowerCase().replace(/\blab\b/g, '').replace(/[^a-z0-9]/g, '');
+  const hit = Array.from(new Set(D.locations.map(l => l.area).filter(Boolean))).find(a => norm(a) === norm(v));
+  return hit || v;
+}
 export function newLocation(then, preType) {
   let type = preType || 'Drawer';
   const areasOf = t => Array.from(new Set(D.locations.filter(l => l.type === t).map(l => l.area).filter(Boolean)));
+  const allAreas = () => Array.from(new Set(D.locations.map(l => l.area).filter(Boolean)));
+  let newArea = false;
   const render = () => {
     const same = D.locations.filter(l => l.type === type), last = same[same.length - 1], areas = areasOf(type);
-    const area = $('nlA') ? $('nlA').value : (last ? last.area : areas[0] || '');
+    const area = ($('nlA') && $('nlA').value) || (last ? last.area : areas[0] || '');
     const inArea = same.filter(l => l.area === area);
     sheet('<h3>Create a new ' + type.toLowerCase() + '</h3><div class="tabs">' + KINDS.map(([t, lab]) => '<button data-t="' + t + '" class="' + (t === type ? 'on' : '') + '">' + lab + '</button>').join('') + '</div>' +
       (last ? '<div class="card" style="margin-top:10px"><div class="muted small">Last ' + type.toLowerCase() + ' created</div><b>' + esc(shortOf(last)) + '</b>' + (labelOf(last) ? ' · ' + esc(labelOf(last)) : '') + ' <span class="muted small">' + esc(last.area || '') + '</span>' +
         '<div class="muted small">' + (itemsIn(last.id).length ? 'Contains: ' + esc(itemsIn(last.id).map(i => i.item).join(', ')) : 'Empty') + '</div></div>' : '<p class="muted">No ' + type.toLowerCase() + ' exists yet.</p>') +
-      '<label for="nlA">Area</label><input id="nlA" list="nlAreas" value="' + esc(area) + '" placeholder="e.g. Lab Aisle 2"><datalist id="nlAreas">' + areas.map(a => '<option value="' + esc(a) + '">').join('') + '</datalist>' +
+      '<label for="nlA">Where is it? (area)</label><select id="nlA">' + allAreas().map(a => '<option value="' + esc(a) + '"' + (a === area && !newArea ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '<option value="__new"' + (newArea ? ' selected' : '') + '>＋ A new area…</option></select>' +
+      (newArea ? '<input id="nlAnew" placeholder="Name of the new area, e.g. Cold room rack" style="margin-top:6px">' : '') +
       '<label for="nlN">Designation</label><input id="nlN" value="' + esc(nextName(type, area)) + '"><div class="muted small">Next available, filled in for you. Change it if you need to.</div>' +
       '<label for="nlD">What goes in it (description)</label><input id="nlD" placeholder="e.g. Lancets, blood draw supplies">' +
       '<div class="gap"></div><button class="full" id="nlOk">Create ' + type.toLowerCase() + '</button>' +
       (inArea.length ? '<div class="sect"><span>Already in ' + esc(area || 'this area') + '</span><span>' + inArea.length + '</span></div>' +
         inArea.map(l => '<div class="card"><b>' + esc(shortOf(l)) + '</b>' + (labelOf(l) ? ' · ' + esc(labelOf(l)) : '') + '<div class="muted small">' + (itemsIn(l.id).length ? esc(itemsIn(l.id).map(i => i.item).join(', ')) : 'Empty') + '</div></div>').join('') : ''));
     $$('#sheet [data-t]').forEach(b => { b.onclick = () => { type = b.dataset.t; if ($('nlA')) $('nlA').value = ''; render(); }; });
-    $('nlA').onchange = () => { $('nlN').value = nextName(type, $('nlA').value); render(); };
+    $('nlA').onchange = () => { newArea = $('nlA').value === '__new'; if (!newArea) $('nlN').value = nextName(type, $('nlA').value); render(); if (newArea && $('nlAnew')) $('nlAnew').focus(); };
     $('nlOk').onclick = () => {
       const n = $('nlN').value.trim(), desc = $('nlD').value.trim(); if (!n) return;
+      const chosenArea = newArea ? canonArea($('nlAnew') ? $('nlAnew').value : '') : $('nlA').value;
+      if (!chosenArea) { toast('Type the name of the new area'); return; }
       if (D.locations.some(l => shortOf(l).toLowerCase() === n.toLowerCase())) return toast(n + ' already exists. Pick another designation.');
       needName(() => {
         closeSheet(); busy(true, 'Creating ' + n + ' and giving it a label code…');
-        now('api_addLocation', { type, name: n + (desc ? ' · ' + desc : ''), notes: desc, area: $('nlA') ? $('nlA').value.trim() : area, who: WHO }).then(r => {
+        now('api_addLocation', { type, name: n + (desc ? ' · ' + desc : ''), notes: desc, area: chosenArea, who: WHO }).then(r => {
           busy(false); toast('✅ Created ' + n + '. Print its QR label from 🖨 Print QR labels.');
           if (then) then(r.newLocId);
         }).catch(fail);
