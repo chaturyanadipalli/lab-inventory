@@ -198,7 +198,9 @@ function area(a, litId) {
   const wb = l => '<button class="wb' + lit(l.id) + '" data-go="#/loc/' + esc(l.id) + '"><span class="no">' + esc(num(l)) + '</span>' + bxs(l.id, 8) + '</button>';
   let h = '<div class="map" style="padding:6px;margin-bottom:12px" id="am">' + mapSvg(a) + '</div>';
   if (z.k === 'cab') {
-    h += '<div class="sect" style="margin-top:0"><span>Under the bench · tap a drawer</span><span>' + ls.length + '</span></div><div class="bench" style="--tag:' + z.tag + '"><div class="top"></div><div class="rw">' + ls.map(l => {
+    const drs = ls.filter(l => l.type === 'Drawer'), shs = ls.filter(l => l.type !== 'Drawer');
+    if (shs.length) h += '<div class="sect" style="margin-top:0"><span>Shelves in this aisle · tap one</span><span>' + shs.length + '</span></div><div class="wall" style="margin-bottom:14px"><span class="post" style="left:30%"></span><span class="post" style="left:70%"></span>' + shs.map(wb).join('') + '</div>';
+    h += '<div class="sect" style="margin-top:0"><span>Under the bench · tap a drawer</span><span>' + drs.length + '</span></div><div class="bench" style="--tag:' + z.tag + '"><div class="top"></div><div class="rw">' + drs.map(l => {
       const n = itemsIn(l.id).length;
       return '<button class="dr' + lit(l.id) + '" data-go="#/loc/' + esc(l.id) + '"><i class="tg"></i><span class="fl">' + [0, 1, 2].map(k => '<i class="' + (n > k ? 'on' : '') + '"></i>').join('') + '</span><b>' + esc(num(l)) + '</b><span class="nm">' + esc(labelOf(l) || (itemsIn(l.id)[0] || {}).item || 'Empty') + '</span></button>';
     }).join('') + '</div></div>';
