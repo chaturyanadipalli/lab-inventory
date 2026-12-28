@@ -22,8 +22,8 @@ function overlay(inner) {
   SCAN = { on: true, el, last: 0 };
   return SCAN;
 }
-function openCam(me, video, size) {
-  return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: size[0] }, height: { ideal: size[1] } }, audio: false })
+function openCam(me, video, size, deviceId) {
+  return navigator.mediaDevices.getUserMedia({ video: Object.assign(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }, { width: { ideal: size[0] }, height: { ideal: size[1] } }), audio: false })
     .then(stream => {
       if (!me.on) { stream.getTracks().forEach(t => t.stop()); throw new Error('closed'); }
       me.stream = stream; video.srcObject = stream;
@@ -185,10 +185,40 @@ async function scanCam(me, v, torchBtn) {
     await sleep(500); if (!me.on) throw new Error('closed');
     await openCam(me, v, [1280, 720]);
   }
+  if (me.on && IOS) await iosLens(me, v);
   try {
     const tr = me.stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
     if (torchBtn && cap.torch) { torchBtn.hidden = false; let on = false; torchBtn.onclick = () => { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); torchBtn.classList.toggle('on', on); }; }
-  } catch (e) { /* no torch */ }
+    // multi-lens camera (iPhone Pro): start on the main lens; a button doubles the zoom so labels can be read from further away
+    if (cap.zoom && cap.zoom.max > cap.zoom.min) {
+      const multi = /triple|dual/i.test(tr.label || ''), base = Math.min(cap.zoom.max, Math.max(cap.zoom.min, multi ? 2 : 1));
+      if (base !== 1 || multi) await tr.applyConstraints({ advanced: [{ zoom: base }] }).catch(() => {});
+      const zb = me.el && me.el.querySelector('[data-zoom]');
+      if (zb && cap.zoom.max >= base * 1.8) {
+        let z2 = false; zb.hidden = false;
+        zb.onclick = () => { z2 = !z2; tr.applyConstraints({ advanced: [{ zoom: z2 ? Math.min(cap.zoom.max, base * 2) : base }] }).catch(() => {}); zb.classList.toggle('on', z2); zb.textContent = z2 ? '🔍 1×' : '🔍 2×'; };
+      }
+    }
+  } catch (e) { /* no torch / zoom */ }
+}
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/* iPhone Pro: the plain back camera cannot focus closer than ~20 cm. The phone's combined ("triple" / "dual wide")
+   camera switches lenses by itself, macro included, so close labels stay sharp. Use it when the phone offers it. */
+async function iosLens(me, v) {
+  try {
+    const tr = me.stream.getVideoTracks()[0];
+    if (/triple|dual/i.test(tr.label || '')) return;
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const cams = devs.filter(d => d.kind === 'videoinput'), want = cams.find(d => /triple/i.test(d.label)) || cams.find(d => /dual wide/i.test(d.label)) || cams.find(d => /back dual/i.test(d.label));
+    if (!want || !me.on) return;
+    const old = me.stream;
+    old.getTracks().forEach(t => t.stop());
+    await sleep(120);
+    try { await openCam(me, v, [1280, 720], want.deviceId); }
+    catch (e) { if (e.message === 'closed') throw e; await openCam(me, v, [1280, 720]); return; }   // fall back to the plain camera
+    for (let k = 0; k < 30 && me.on && !v.videoWidth; k++) await sleep(100);
+    if (me.on && !v.videoWidth) { me.stream.getTracks().forEach(t => t.stop()); await openCam(me, v, [1280, 720]); }
+  } catch (e) { if (e.message === 'closed') throw e; }
 }
 async function readPhotoFile(f) {
   const read = await qrReader(), img = await loadImg(f);
@@ -205,7 +235,7 @@ export function scanLabel(then) {
   if (!hasCam()) return scanFromPhoto(then);
   const me = overlay('<video playsinline muted autoplay></video><div class="frame"></div>' +
     '<div class="scantop"><button class="iconbtn" data-x aria-label="Close">✕</button><span>Point at a drawer or shelf label</span></div>' +
-    '<div class="scanbot"><div data-msg>Starting camera…</div><div class="scanacts"><button class="ghostdark" data-torch hidden>🔦 Light</button><button class="ghostdark" data-ph>📷 Take a photo instead</button></div></div>');
+    '<div class="scanbot"><div data-msg>Starting camera…</div><div class="scanacts"><button class="ghostdark" data-torch hidden>🔦 Light</button><button class="ghostdark" data-zoom hidden>🔍 2×</button><button class="ghostdark" data-ph>📷 Take a photo instead</button></div></div>');
   const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]');
   el.querySelector('[data-x]').onclick = stopScan;
   el.querySelector('[data-ph]').onclick = () => { stopScan(); scanFromPhoto(then); };
@@ -245,7 +275,7 @@ export function scanItem(onItem, opts) {
   const me = overlay('<video playsinline muted autoplay></video><div class="frame"></div>' +
     '<div class="scantop"><button class="iconbtn" data-x aria-label="Close">✕</button><span>' + esc(opts.title || 'Scan the QR label on the item') + '</span></div>' +
     '<div class="scanbot"><div data-msg>Starting camera…</div><div data-act2></div><div class="scanlist" data-list>' + (opts.list ? opts.list() : '') + '</div>' +
-    '<div class="scanacts"><button class="ghostdark" data-torch hidden>🔦 Light</button><button class="ghostdark" data-ph>📷 Photo of the label</button><button class="ghostdark" data-ty>⌨ Type the code</button></div>' +
+    '<div class="scanacts"><button class="ghostdark" data-torch hidden>🔦 Light</button><button class="ghostdark" data-zoom hidden>🔍 2×</button><button class="ghostdark" data-ph>📷 Photo of the label</button><button class="ghostdark" data-ty>⌨ Type the code</button></div>' +
     '<form class="typecode" data-tyf hidden><input data-tyi autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code under the name, e.g. I35FEC5B871" aria-label="Item code from the label"><button type="submit">OK</button></form>' +
     (opts.done ? '<button class="sec" data-x2>' + esc(opts.done) + '</button>' : '') + '</div>');
   const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]'), list = el.querySelector('[data-list]'), act2 = el.querySelector('[data-act2]');
@@ -301,7 +331,7 @@ export function scanItem(onItem, opts) {
       if (!me.on) return;
       requestAnimationFrame(tick);
       const t = Date.now();
-      if (!busy && t - lastRead > 7000 && !act2.firstChild) { lastRead = t; msg.innerHTML = 'Can\'t read it? Hold the phone a hand\'s length away (15 to 20 cm), keep the label flat and out of glare. Or use 📷 or ⌨ below.'; }
+      if (!busy && t - lastRead > 7000 && !act2.firstChild) { lastRead = t; msg.innerHTML = 'Can\'t read it? Move the phone back to about 20 to 30 cm (phones can\'t focus closer), keep the label flat and out of glare. Or use 🔍, 📷 or ⌨ below.'; }
       if (reading || busy || t - me.last < 40 || v.readyState < 2 || !v.videoWidth) return;
       me.last = t; reading = true;
       try {
