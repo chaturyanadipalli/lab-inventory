@@ -52,7 +52,7 @@ function auditLoc(id) {
       '<span class="qty"><button data-act="audStep" data-k="' + k + '" data-d="-1" aria-label="Less">−</button><input id="aq' + k + '" inputmode="numeric" value="' + esc(i.qty) + '" placeholder="?" aria-label="Count of ' + esc(i.item) + '"><button data-act="audStep" data-k="' + k + '" data-d="1" aria-label="More">＋</button></span></div>' +
       '<label class="miss"><input type="checkbox" id="am' + k + '" data-k="' + k + '"> Not here</label></div>';
   });
-  h += '<button class="sec full" style="margin:6px 0 12px" data-go="#/add/form/' + esc(id) + '">＋ Something here is not listed</button>' +
+  h += '<button class="sec full" style="margin:6px 0 12px" data-act="typeHere" data-loc="' + esc(id) + '">＋ Something here is not listed</button>' +
     '<label for="aNote">Notes (optional)</label><input id="aNote" placeholder="e.g. needs tidying, label torn">' +
     '<button class="green full big" style="margin-top:14px" data-act="audConfirm" data-id="' + esc(id) + '">✓ Confirm ' + esc(shortN(l)) + '</button>';
   main(h);

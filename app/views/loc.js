@@ -26,8 +26,8 @@ function showLoc(id, litItem) {
     '<span class="muted">' + esc(areaShort(l.area)) + (labelOf(l) ? ' · ' + esc(labelOf(l)) : '') + ' · ' + plural(its.length, 'item') + '</span></div>' +
     (isDrawer ? '<div class="open"><div class="tray"><div class="inner">' + tiles + '</div></div><div class="front"><span>' + esc(num(l)) + '</span></div></div>'
       : '<div class="sview"><div class="inner">' + tiles + '</div><div class="board"><span>' + esc(num(l)) + '</span></div></div>') +
-    '<div class="row" style="margin-top:16px"><button data-act="lensAdd" data-loc="' + esc(id) + '">📷 Add here</button><button class="sec" data-act="check" data-id="' + esc(id) + '">🔎 Check this ' + (isDrawer ? 'drawer' : 'shelf') + '</button></div>' +
-    '<div class="row" style="margin-top:8px"><button class="sec sm" data-go="#/add/form/' + esc(id) + '">✎ Type an item in</button><button class="sec sm" data-go="' + esc(areaHash(l.area)) + '/' + esc(id) + '">🗺 Show on map</button></div>' +
+    '<div class="row" style="margin-top:16px"><button data-act="scanHere" data-loc="' + esc(id) + '">📷 Add here</button><button class="sec" data-act="check" data-id="' + esc(id) + '">🔎 Check this ' + (isDrawer ? 'drawer' : 'shelf') + '</button></div>' +
+    '<div class="row" style="margin-top:8px"><button class="sec sm" data-act="typeHere" data-loc="' + esc(id) + '">✎ Type an item in</button><button class="sec sm" data-go="' + esc(areaHash(l.area)) + '/' + esc(id) + '">🗺 Show on map</button></div>' +
     '<div class="sect"><span>Photos of the inside</span><span>' + l.photoIds.length + ' of 3</span></div>' +
     '<div class="gallery">' + l.photoIds.map(p => '<div class="ph"><img src="' + esc(thumb(p, 1200)) + '" data-act="view" data-src="' + esc(thumb(p, 2000)) + '" alt="Inside ' + esc(shortN(l)) + '"><button class="x" data-act="delLocPhoto" data-id="' + esc(id) + '" data-f="' + esc(p) + '" aria-label="Delete photo">✕</button></div>').join('') +
     (l.photoIds.length < 3 ? '<button class="addph" data-act="locPhoto" data-id="' + esc(id) + '"><span style="font-size:30px">📸</span>Add a photo</button>' : '') + '</div>' +

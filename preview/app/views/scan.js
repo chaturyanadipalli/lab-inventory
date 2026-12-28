@@ -57,6 +57,25 @@ act('scShot', () => shoot());
 act('scSkip', () => { S.cur = null; shoot(); });
 
 /* ---------- two photos -> the lens -> the lab's own records ---------- */
+/** "📷 Add here" in a drawer: photos, with that drawer already chosen. */
+export function scanAt(locId) { S = { spot: locId || '', done: [], cur: null }; shoot(); }
+/** "✎ Type it in": the same review screen with nothing filled. Typing a name, catalog, model or lot looks it up. */
+export function typeNew(locId) {
+  if (!S) S = { spot: '', done: [], cur: null };
+  if (locId) S.spot = locId;
+  S.cur = { r: {}, photos: [], name: '', qty: 1, storage: 'Room', spot: S.spot || locId || '', match: null, d: { supplier: '', cat_no: '', model_no: '', lot_no: '', batch_no: '', cas_no: '', mol_wt: '', amount: '', purity: '', expiry: '', sample_type: '', sterile: '', dnase_free: '', wrapped: '', tc_treated: '', cap: '', properties: '', comment: '' }, from: {}, lookup: null, typed: true };
+  if (location.hash !== '#/add/scan') go('#/add/scan'); else review();
+}
+act('scanHere', d => scanAt(d.loc));
+act('typeHere', d => typeNew(d.loc));
+act('scPhotos', () => { const c = S.cur; keepAll(); S.spot = c.spot || S.spot; S.cur = null; shoot(); });
+/* typing in a name, catalog, model or lot number looks it up (the lab's records, then the web) */
+document.addEventListener('change', e => {
+  if (!S || !S.cur || location.hash !== '#/add/scan') return;
+  const id = e.target.id;
+  if (id === 'scName' || id === 'd_cat_no' || id === 'd_model_no' || id === 'd_lot_no') { keepAll(); lookup(); }
+});
+
 /** From the one Scan camera: the photo just taken is photo 1 of a new item. */
 export function addFromPhoto(file) {
   if (!S) S = { spot: '', done: [], cur: null };
@@ -99,30 +118,55 @@ function lookup(force) {
   const c = S.cur; if (!c) return;
   keepAll();
   c.lookup = 'busy'; paintLookup();
+  const seq = c.seq = (c.seq || 0) + 1;   // only the newest answer counts (typing fast sends several)
   call('api_lookupProduct', { cat: c.d.cat_no || c.d.model_no, lot: c.d.lot_no, name: c.name }).then(res => {
-    if (S.cur !== c) return;
+    if (S.cur !== c || c.seq !== seq) return;
+    if (location.hash === '#/add/scan') keepAll();   // keep what was typed while it searched
     c.lookup = res;
     Object.keys(res.fields || {}).forEach(k => {
       if (k === 'name') { if (!c.name) c.name = res.fields.name; return; }
       if (k in c.d && (!c.d[k] || force && !c.edited?.[k])) { c.d[k] = res.fields[k]; c.from[k] = 1; }
     });
     if (location.hash === '#/add/scan') review();
+    return webLookup(c, force, seq);
   }).catch(() => { c.lookup = { found: false, sources: [], error: true }; paintLookup(); });
+}
+/** Still missing sterility, DNase/RNase, TC treated, cap…? Look the product up on the manufacturer's / supplier's pages. */
+const WEBK = ['supplier', 'cat_no', 'model_no', 'sterile', 'dnase_free', 'tc_treated', 'cap', 'wrapped', 'amount', 'sample_type', 'properties'];
+function webLookup(c, force, seq) {
+  if (!D.aiEnabled || S.cur !== c || c.seq !== seq) return;
+  if (!(c.d.cat_no || c.d.model_no || (c.name || '').length > 5)) return;
+  if (!force && !WEBK.some(k => !c.d[k])) return;
+  c.web = 'busy'; paintLookup();
+  return call('api_lookupWeb', { name: c.name, brand: c.d.supplier, cat: c.d.cat_no, model: c.d.model_no, lot: c.d.lot_no }, { timeout: 60000, ai: true }).then(res => {
+    if (S.cur !== c || c.seq !== seq) return;
+    if (location.hash === '#/add/scan') keepAll();
+    c.web = res;
+    Object.keys(res.fields || {}).forEach(k => {
+      if (k === 'name') { if (!c.name) c.name = res.fields.name; return; }
+      if (WEBK.indexOf(k) >= 0 && !c.d[k] && !(c.edited || {})[k]) { c.d[k] = res.fields[k]; c.from[k] = 'web'; }
+    });
+    if (location.hash === '#/add/scan') review();
+  }).catch(() => { if (c.seq === seq) { c.web = { found: false, error: true }; paintLookup(); } });
 }
 function paintLookup() {
   const el = $('lkMsg'), c = S.cur; if (!el || !c) return;
   const r = c.lookup;
   el.innerHTML = r === 'busy' ? '🔎 Searching the lab\'s records…' : !r ? '' : r.error ? 'Could not search the lab\'s records right now.' :
     r.found ? '✅ Filled from the lab\'s records: <b>' + r.sources.map(esc).join(', ') + '</b>. Highlighted fields came from there.' : 'Not in the lab\'s records yet. This scan will add it, so next time it fills in by itself.';
+  const w = c.web;
+  if (w) el.innerHTML += '<div style="margin-top:6px">' + (w === 'busy' ? '🌐 Looking it up on the manufacturer\'s and suppliers\' pages…' : w.error ? '🌐 Could not look it up online right now.' :
+    w.found ? '🌐 Filled from the web' + (w.match === 'similar' ? ' (a <b>similar</b> product, please check)' : '') + ': ' + (w.sources || []).slice(0, 2).map(s => '<a href="' + esc(s.uri) + '" target="_blank" rel="noopener">' + esc(s.title || 'source') + '</a>').join(', ') + '. Fields marked 🌐 came from there.' : '🌐 Nothing more found online for this catalog / model number.') + '</div>';
 }
 
 function review() {
   const c = S.cur, r = c.r, l = loc(c.spot);
   const ms = (r.matches || []).map(m => item(m.id)).filter(Boolean).slice(0, 2);
+  frame('add', c.typed ? 'Add new item' : 'Scan new items', 1);
   const gs = (r.guesses || []).map(g => g.name).filter(n => n && n !== c.name).slice(0, 3);
   const miss = FIELDS.filter(([k]) => !c.d[k]).length;
-  frame('add', 'Scan new items', 1);
-  main('<div class="scanrev2">' + c.photos.map(p => '<img src="' + p + '" alt="">').join('') + '</div>' +
+  main((c.photos.length ? '<div class="scanrev2">' + c.photos.map(p => '<img src="' + p + '" alt="">').join('') + '</div>' :
+      (D.aiEnabled ? '<button class="bigbtn" data-act="scPhotos">📷 Take 2 photos: the AI reads the label</button><p class="muted small">Or type below. A name, catalog no., model no. or lot no. is looked up in the lab\'s records and on the manufacturer\'s page.</p>' : '')) +
     (ms.length ? '<div class="sect"><span>Already in your lab: add to it?</span></div>' + ms.map(i => { const il = loc(i.locId); return '<button class="opt' + (c.match === i.id ? ' on' : '') + '" data-act="scMatch" data-id="' + esc(i.id) + '">' + thumbHtml('', icon(i.item)) + '<div style="text-align:left;min-width:0"><b>' + esc(i.item) + '</b><div class="muted small">' + esc(il ? shortN(il) + ' · ' + areaShort(il.area) : 'Needs a spot') + ' · ' + esc(i.qty === '' ? 'not counted' : i.qty + ' now') + '</div></div></button>'; }).join('') +
       (c.match ? '<button class="sec sm" data-act="scMatch" data-id="">No, it\'s a new item</button>' : '') : '') +
     (c.match ? '' :
@@ -132,10 +176,10 @@ function review() {
     (c.match ? '' :
       '<div class="sect"><span>Details</span><span>' + (miss ? miss + ' empty' : 'all filled') + '</span></div>' +
       '<div class="lk" id="lkMsg"></div>' +
-      '<div class="dgrid">' + FIELDS.map(([k, lab]) => '<div class="df' + (c.d[k] ? (c.from[k] ? ' from' : '') : ' miss') + '"><label for="d_' + k + '">' + lab + '</label><div class="dfin"><input id="d_' + k + '" data-k="' + k + '" value="' + esc(c.d[k]) + '" placeholder="not visible"' + (k === 'expiry' ? ' inputmode="numeric"' : '') + '>' +
+      '<div class="dgrid">' + FIELDS.map(([k, lab]) => '<div class="df' + (c.d[k] ? (c.from[k] ? ' from' : '') : ' miss') + '"><label for="d_' + k + '">' + lab + (c.from[k] === 'web' ? ' 🌐' : '') + '</label><div class="dfin"><input id="d_' + k + '" data-k="' + k + '" value="' + esc(c.d[k]) + '" placeholder="not visible"' + (k === 'expiry' ? ' inputmode="numeric"' : '') + '>' +
         (k === 'cat_no' || k === 'model_no' || k === 'lot_no' ? '<button type="button" class="lkbtn" data-act="scLookup" aria-label="Search the lab\'s records by ' + lab + '">🔎</button>' : '') + '</div></div>').join('') + '</div>' +
-      FLAGS.map(([k, lab]) => '<div class="flag"><span>' + lab + (c.from[k] ? ' <small class="fromtag">from records</small>' : '') + '</span><div class="seg3">' + ['Yes', 'No', ''].map(v => '<button type="button" data-act="scFlag" data-k="' + k + '" data-v="' + v + '" class="' + (c.d[k] === v ? 'on' : '') + '">' + (v || '?') + '</button>').join('') + '</div></div>').join('') +
-      '<div class="flag"><span>Cap' + (c.from.cap ? ' <small class="fromtag">from records</small>' : '') + '</span><div class="seg3">' + [['Plug seal', 'Plug'], ['Vented', 'Vented'], ['', '?']].map(([v, t]) => '<button type="button" data-act="scFlag" data-k="cap" data-v="' + v + '" class="' + ((c.d.cap || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
+      FLAGS.map(([k, lab]) => '<div class="flag"><span>' + lab + (c.from[k] ? ' <small class="fromtag">' + (c.from[k] === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + ['Yes', 'No', ''].map(v => '<button type="button" data-act="scFlag" data-k="' + k + '" data-v="' + v + '" class="' + (c.d[k] === v ? 'on' : '') + '">' + (v || '?') + '</button>').join('') + '</div></div>').join('') +
+      '<div class="flag"><span>Cap' + (c.from.cap ? ' <small class="fromtag">' + (c.from.cap === 'web' ? '🌐 from the web' : 'from records') + '</small>' : '') + '</span><div class="seg3">' + [['Plug seal', 'Plug'], ['Vented', 'Vented'], ['', '?']].map(([v, t]) => '<button type="button" data-act="scFlag" data-k="cap" data-v="' + v + '" class="' + ((c.d.cap || '') === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div></div>' +
       '<label for="d_properties">Other properties</label><input id="d_properties" data-k="properties" value="' + esc(c.d.properties) + '" placeholder="e.g. Non-pyrogenic, Low retention, Filtered">' +
       '<label for="d_comment">Comment</label><input id="d_comment" data-k="comment" value="' + esc(c.d.comment) + '" placeholder="optional">' +
       '<div class="sect"><span>Where it goes</span></div>' +

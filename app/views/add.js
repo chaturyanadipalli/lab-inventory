@@ -14,7 +14,7 @@ const FIELDS = ['fName', 'fCompany', 'fQty', 'fCat', 'fLot', 'fAmount', 'fExp', 
 export function startAdd(o) {
   o = o || {};
   ADD = { photos: (o.photos || []).slice(0, 3), storage: o.cold ? '-20C' : (o.storage || 'Room'), chosen: o.locId || '', ai: o.ai || null, barcode: null, tags: o.tags || '', fill: Object.assign({}, o.fill || {}), fromLens: !!o.fromLens };
-  go('#/add/form' + (o.locId ? '/' + o.locId : ''));
+  go('#/add/full' + (o.locId ? '/' + o.locId : ''));   // prefilled from the lens, a barcode or a cold item
 }
 
 function start() {
@@ -206,5 +206,7 @@ act('saveAdd', () => {
 });
 
 route('/add', start);
-route('/add/form', () => form(''), { depth: 1 });
-route('/add/form/([^/]+)', form, { depth: 1 });
+route('/add/full', () => form(''), { depth: 1 });
+route('/add/full/([^/]+)', form, { depth: 1 });
+route('/add/form', () => import('./scan.js').then(m => m.typeNew('')), { depth: 1 });
+route('/add/form/([^/]+)', id => import('./scan.js').then(m => m.typeNew(id)), { depth: 1 });
