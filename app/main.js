@@ -3,7 +3,7 @@ import { $, esc, plural } from './util.js';
 import * as store from './store.js';
 import { show, go, redraw, whoLabel, askName, WHO, toast, back, main, route, frame, sheet, closeSheet } from './ui.js';
 import { call, pin } from './api.js';
-import { scanLabel, stopScan } from './camera.js';
+import { scanLabel, stopScan, warmScanner } from './camera.js';
 import './views/home.js';
 import './views/places.js';
 import './views/loc.js';
@@ -92,3 +92,4 @@ route('/notfound/([^/]+)', code => { frame('places', 'Label ' + code, 1); main('
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 boot();
+warmScanner();
