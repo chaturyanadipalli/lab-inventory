@@ -102,42 +102,63 @@ const jsqrReady = () => JSQR_P || (JSQR_P = loadScript(JSQR).catch(e => { JSQR_P
 /* the looks a reader takes at one picture: [part of the middle (0 = all), longest side in px, inversion] */
 const LOOKS = [[0, 960, 'dontInvert'], [0.62, 900, 'dontInvert'], [0, 1280, 'dontInvert'], [0.85, 1280, 'attemptBoth'], [0.4, 760, 'dontInvert'], [0, 640, 'dontInvert']];
 const PHOTO_LOOKS = [[0, 1600, 'attemptBoth'], [0, 1000, 'attemptBoth'], [0.6, 1400, 'attemptBoth'], [0, 640, 'attemptBoth'], [0.35, 1000, 'attemptBoth']];
-/** A QR reader: read(src) for camera frames (one quick look per call, taking turns), read.all(src) for a still photo (every look). */
+/* ZXing (C++ compiled to WebAssembly), kept with the app: fast and strong on phones without a built-in reader (iPhone). */
+const ZX_JS = new URL('app/vendor/zxing-reader.js', document.baseURI).href, ZX_WASM = new URL('app/vendor/zxing_reader.wasm', document.baseURI).href;
+let ZX_P = null;
+const zxingReady = () => ZX_P || (ZX_P = loadScript(ZX_JS).then(() => window.ZXingWASM.prepareZXingModule({ overrides: { locateFile: (f, pre) => (/\.wasm$/.test(f) ? ZX_WASM : pre + f) }, fireImmediately: true }))
+  .then(() => true).catch(e => { ZX_P = null; throw e; }));
+/** Gets the QR reader ready in the background, so the first scan starts at once. */
+export function warmScanner() {
+  if ('BarcodeDetector' in window) return;
+  const go = () => zxingReady().catch(() => {});
+  if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500);
+}
+const ZX_OPTS = { formats: ['QRCode'], tryHarder: true, tryInvert: true, tryRotate: true, maxNumberOfSymbols: 1 };
+/* the looks the fast reader takes, in turn: whole frame, then a closer middle */
+const ZLOOKS = [[0, 1280], [0.6, 900]];
+/** A QR reader: read(src) for camera frames (one quick look per call, taking turns), read.all(src) for a still photo (every look).
+    Order of preference: the phone's own reader, then ZXing (WebAssembly), then jsQR. */
 async function qrReader() {
-  let bd = null, jq = false;
+  let bd = null, zx = false, jq = false;
   if ('BarcodeDetector' in window) {
     try { const f = await BarcodeDetector.getSupportedFormats(); if (f.indexOf('qr_code') >= 0) bd = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { bd = null; }
   }
-  try { await jsqrReady(); jq = !!window.jsQR; } catch (e) { if (!bd) throw e; }
+  if (!bd) { try { zx = await zxingReady(); } catch (e) { zx = false; } }
+  if (!bd && !zx) { await jsqrReady(); jq = !!window.jsQR; }
   const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
-  const look = (src, L) => {
-    if (!jq) return null;
+  const pixels = (src, crop, max) => {
     const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
     if (!w || !h) return null;
-    const side = L[0] ? Math.min(w, h) * L[0] : 0, rw = side || w, rh = side || h, sx = (w - rw) / 2, sy = (h - rh) / 2;
-    const k = Math.min(1, L[1] / Math.max(rw, rh)); c.width = Math.round(rw * k); c.height = Math.round(rh * k);
-    ctx.drawImage(src, sx, sy, rw, rh, 0, 0, c.width, c.height);
-    const r = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: L[2] });
-    return r && r.data;
+    const side = crop ? Math.min(w, h) * crop : 0, rw = side || w, rh = side || h;
+    const k = Math.min(1, max / Math.max(rw, rh)); c.width = Math.round(rw * k); c.height = Math.round(rh * k);
+    ctx.drawImage(src, (w - rw) / 2, (h - rh) / 2, rw, rh, 0, 0, c.width, c.height);
+    return ctx.getImageData(0, 0, c.width, c.height);
   };
-  const native = async src => { if (!bd) return null; try { const r = await bd.detect(src); return (r[0] && r[0].rawValue) || null; } catch (e) { return null; } };
+  const zlook = async (src, L) => { const d = pixels(src, L[0], L[1]); if (!d) return null; const r = await window.ZXingWASM.readBarcodes(d, ZX_OPTS); const ok = r.find(x => x.isValid && x.text); return ok ? ok.text : null; };
+  const jlook = (src, L) => { const d = pixels(src, L[0], L[1]); if (!d) return null; const r = window.jsQR(d.data, d.width, d.height, { inversionAttempts: L[2] }); return r && r.data; };
+  const native = async src => { try { const r = await bd.detect(src); return (r[0] && r[0].rawValue) || null; } catch (e) { return null; } };
   let n = 0;
   const read = async src => {
     n++;
-    const t = await native(src); if (t) return t;
-    if (bd && n % 2) return null;                       // the phone's own reader is good: help it every other frame
-    return look(src, LOOKS[n % LOOKS.length]);
+    if (bd) return native(src);
+    if (zx) return zlook(src, ZLOOKS[n % ZLOOKS.length]);
+    return jlook(src, LOOKS[n % LOOKS.length]);
   };
-  read.all = async src => { const t = await native(src); if (t) return t; for (const L of PHOTO_LOOKS) { const r = look(src, L); if (r) return r; } return null; };
+  read.all = async src => {
+    if (bd) { const t = await native(src); if (t) return t; }
+    if (zx || (zx = await zxingReady().catch(() => false))) { for (const L of [[0, 2400], [0, 1200], [0.6, 1600]]) { const t = await zlook(src, L); if (t) return t; } }
+    try { await jsqrReady(); for (const L of PHOTO_LOOKS) { const r = jlook(src, L); if (r) return r; } } catch (e) { /* no jsQR */ }
+    return null;
+  };
   return read;
 }
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 /** Opens the camera for a scanner, sturdily: waits for a camera that was just closed to be let go (iPhone),
     tries again once if it fails or shows no picture, and offers the torch where the phone has one. */
 async function scanCam(me, v, torchBtn) {
-  await sleep(150);
+  await sleep(60);
   if (!me.on) throw new Error('closed');
-  try { await openCam(me, v, [1920, 1080]); }
+  try { await openCam(me, v, [1280, 720]); }
   catch (e) { if (e.message === 'closed' || /NotAllowed|Security/.test(e.name || '')) throw e; await sleep(500); if (!me.on) throw new Error('closed'); await openCam(me, v, [1280, 720]); }
   for (let k = 0; k < 40 && me.on && !v.videoWidth; k++) await sleep(100);
   if (me.on && !v.videoWidth) {                         // camera opened but shows nothing: once more
@@ -175,7 +196,7 @@ export function scanLabel(then) {
     const tick = async () => {
       if (!me.on) return;
       requestAnimationFrame(tick);
-      const t = Date.now(); if (busyRead || t - me.last < 120 || v.readyState < 2 || !v.videoWidth) return;
+      const t = Date.now(); if (busyRead || t - me.last < 40 || v.readyState < 2 || !v.videoWidth) return;
       me.last = t; busyRead = true;
       try {
         const txt = await read(v);
@@ -262,7 +283,7 @@ export function scanItem(onItem, opts) {
       requestAnimationFrame(tick);
       const t = Date.now();
       if (!busy && t - lastRead > 7000 && !act2.firstChild) { lastRead = t; msg.innerHTML = 'Can\'t read it? Hold the phone a hand\'s length away (15 to 20 cm), keep the label flat and out of glare. Or use 📷 or ⌨ below.'; }
-      if (reading || busy || t - me.last < 100 || v.readyState < 2 || !v.videoWidth) return;
+      if (reading || busy || t - me.last < 40 || v.readyState < 2 || !v.videoWidth) return;
       me.last = t; reading = true;
       try {
         const txt = await read(v);
