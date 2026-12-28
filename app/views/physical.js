@@ -3,7 +3,7 @@
    freezers, cold room) starts NOT PHYSICALLY PRESENT, and nothing else changes that.
    Scanning any drawer / shelf / freezer label opens the three choices: enter, remove, check. */
 import { esc, shortN, areaShort, plural } from '../util.js';
-import { loc, item, itemsIn, change, bump } from '../store.js';
+import { loc, item, itemsIn, change, bump, refresh } from '../store.js';
 import { act, go, sheet, closeSheet, toast, needName, WHO } from '../ui.js';
 import { scanItem } from '../camera.js';
 
@@ -39,11 +39,18 @@ export function enterAt(locId, opts) {
   opts = opts || {};
   const l = loc(locId), done = [];
   needName(() => scanItem(id => {
-    const r = tryEnter(locId, id);
-    if (!r.entered) return r;
-    done.push(r.item);
-    if (opts.expect === id) { toast('✅ ' + r.item + ': PHYSICALLY PRESENT in ' + spotName(l)); if (opts.after) opts.after(); else go('#/loc/' + locId); return null; }
-    return r;
+    const finish = r => {
+      if (!r.entered) {
+        if (r.moveable) r.action = { label: '↪ It is here: move it to ' + spotName(l) + ' and enter it', run: () => finish(moveEnter(locId, id)) };
+        return r;
+      }
+      done.push(r.item);
+      if (opts.expect === id) { toast('✅ ' + r.item + ': PHYSICALLY PRESENT in ' + spotName(l)); if (opts.after) opts.after(); else go('#/loc/' + locId); return null; }
+      return r;
+    };
+    if (item(id)) return finish(tryEnter(locId, id));
+    // added on another phone a moment ago: get the latest list once, then try again
+    return refresh().catch(() => null).then(() => finish(tryEnter(locId, id)));
   }, {
     title: 'Physically enter into ' + spotName(l) + ': scan the QR label on the item',
     list: () => { const np = itemsIn(locId).filter(notPresent); return np.length ? '<b>Still to enter here (' + np.length + '):</b> ' + np.map(i => esc(i.item)).join(', ') : (done.length ? '<b>Everything for ' + esc(spotName(l)) + ' is entered.</b>' : ''); },
@@ -56,10 +63,17 @@ export function enterAt(locId, opts) {
 export function tryEnter(locId, id) {
   const i = item(id), l = loc(locId);
   if (!i) return { ok: false, msg: '✗ This label is not in the inventory (it may have been removed).' };
-  if (i.locId !== locId) return { ok: false, msg: '✗ ' + i.item + ' is assigned to ' + spotName(loc(i.locId)) + ', not ' + spotName(l) + '. Not entered.' };
+  if (i.locId !== locId) return { ok: false, moveable: true, msg: '✗ ' + i.item + ' is assigned to ' + (i.locId ? spotName(loc(i.locId)) : 'no spot yet') + ', not ' + spotName(l) + '. Not entered.' };
   if (!notPresent(i)) return { ok: true, msg: '✓ ' + i.item + ' is already PHYSICALLY PRESENT' + (i.d && i.d.entered_at ? ' (entered ' + i.d.entered_at + (i.d.entered_by ? ' by ' + i.d.entered_by : '') + ')' : '') };
   change('api_enterItem', { locId, itemId: id, who: WHO });
   return { ok: true, entered: true, item: i.item, msg: '✅ ' + i.item + ': PHYSICALLY PRESENT' };
+}
+
+/** The item is really here although it was assigned elsewhere: move it here, scanned, so it is PHYSICALLY PRESENT. */
+export function moveEnter(locId, id) {
+  const i = item(id); if (!i) return { ok: false, msg: '✗ This label is not in the inventory.' };
+  change('api_moveItem', { itemId: id, toLoc: locId, who: WHO, scanned: true });
+  return { ok: true, entered: true, item: i.item, msg: '✅ ' + i.item + ': moved to ' + spotName(loc(locId)) + ', PHYSICALLY PRESENT' };
 }
 
 /** Remove: scan the item's label, then take some or remove it from the inventory. */

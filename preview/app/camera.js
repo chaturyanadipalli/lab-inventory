@@ -96,23 +96,66 @@ export function labelId(txt) {
   if (m) { const l = byCode(m[1]); if (l) return l.id; }
   return txt;
 }
+let JSQR_P = null;
+const jsqrReady = () => JSQR_P || (JSQR_P = loadScript(JSQR).catch(e => { JSQR_P = null; throw e; }));
+/* the looks a reader takes at one picture: [part of the middle (0 = all), longest side in px, inversion] */
+const LOOKS = [[0, 960, 'dontInvert'], [0.62, 900, 'dontInvert'], [0, 1280, 'dontInvert'], [0.85, 1280, 'attemptBoth'], [0.4, 760, 'dontInvert'], [0, 640, 'dontInvert']];
+const PHOTO_LOOKS = [[0, 1600, 'attemptBoth'], [0, 1000, 'attemptBoth'], [0.6, 1400, 'attemptBoth'], [0, 640, 'attemptBoth'], [0.35, 1000, 'attemptBoth']];
+/** A QR reader: read(src) for camera frames (one quick look per call, taking turns), read.all(src) for a still photo (every look). */
 async function qrReader() {
+  let bd = null, jq = false;
   if ('BarcodeDetector' in window) {
-    try { const f = await BarcodeDetector.getSupportedFormats(); if (f.indexOf('qr_code') >= 0) { const d = new BarcodeDetector({ formats: ['qr_code'] }); return async src => { const r = await d.detect(src); return r[0] && r[0].rawValue; }; } } catch (e) { /* fall back */ }
+    try { const f = await BarcodeDetector.getSupportedFormats(); if (f.indexOf('qr_code') >= 0) bd = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { bd = null; }
   }
-  await loadScript(JSQR);
+  try { await jsqrReady(); jq = !!window.jsQR; } catch (e) { if (!bd) throw e; }
   const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
-  return async src => {
+  const look = (src, L) => {
+    if (!jq) return null;
     const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
-    const s = Math.min(1, 800 / Math.max(w, h)); c.width = Math.round(w * s); c.height = Math.round(h * s);
-    ctx.drawImage(src, 0, 0, c.width, c.height);
-    const r = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+    if (!w || !h) return null;
+    const side = L[0] ? Math.min(w, h) * L[0] : 0, rw = side || w, rh = side || h, sx = (w - rw) / 2, sy = (h - rh) / 2;
+    const k = Math.min(1, L[1] / Math.max(rw, rh)); c.width = Math.round(rw * k); c.height = Math.round(rh * k);
+    ctx.drawImage(src, sx, sy, rw, rh, 0, 0, c.width, c.height);
+    const r = window.jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: L[2] });
     return r && r.data;
   };
+  const native = async src => { if (!bd) return null; try { const r = await bd.detect(src); return (r[0] && r[0].rawValue) || null; } catch (e) { return null; } };
+  let n = 0;
+  const read = async src => {
+    n++;
+    const t = await native(src); if (t) return t;
+    if (bd && n % 2) return null;                       // the phone's own reader is good: help it every other frame
+    return look(src, LOOKS[n % LOOKS.length]);
+  };
+  read.all = async src => { const t = await native(src); if (t) return t; for (const L of PHOTO_LOOKS) { const r = look(src, L); if (r) return r; } return null; };
+  return read;
+}
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+/** Opens the camera for a scanner, sturdily: waits for a camera that was just closed to be let go (iPhone),
+    tries again once if it fails or shows no picture, and offers the torch where the phone has one. */
+async function scanCam(me, v, torchBtn) {
+  await sleep(150);
+  if (!me.on) throw new Error('closed');
+  try { await openCam(me, v, [1920, 1080]); }
+  catch (e) { if (e.message === 'closed' || /NotAllowed|Security/.test(e.name || '')) throw e; await sleep(500); if (!me.on) throw new Error('closed'); await openCam(me, v, [1280, 720]); }
+  for (let k = 0; k < 40 && me.on && !v.videoWidth; k++) await sleep(100);
+  if (me.on && !v.videoWidth) {                         // camera opened but shows nothing: once more
+    if (me.stream) me.stream.getTracks().forEach(t => t.stop());
+    await sleep(500); if (!me.on) throw new Error('closed');
+    await openCam(me, v, [1280, 720]);
+  }
+  try {
+    const tr = me.stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    if (torchBtn && cap.torch) { torchBtn.hidden = false; let on = false; torchBtn.onclick = () => { on = !on; tr.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); torchBtn.classList.toggle('on', on); }; }
+  } catch (e) { /* no torch */ }
+}
+async function readPhotoFile(f) {
+  const read = await qrReader(), img = await loadImg(f);
+  return read.all(img).catch(() => null);
 }
 async function scanFromPhoto(then) {
   const f = await pickFile(true);
-  const read = await qrReader(), img = await loadImg(f), txt = await read(img).catch(() => null);
+  const txt = await readPhotoFile(f);
   const id = labelId(txt);
   if (loc(id)) then(id); else toast(txt ? 'That QR is not a drawer or shelf label' : 'No QR code found. Hold the phone closer and try again.');
 }
@@ -121,11 +164,11 @@ export function scanLabel(then) {
   if (!hasCam()) return scanFromPhoto(then);
   const me = overlay('<video playsinline muted autoplay></video><div class="frame"></div>' +
     '<div class="scantop"><button class="iconbtn" data-x aria-label="Close">✕</button><span>Point at a drawer or shelf label</span></div>' +
-    '<div class="scanbot"><div data-msg>Starting camera…</div><button class="sec" data-ph>🖼 Use a saved photo instead</button></div>');
+    '<div class="scanbot"><div data-msg>Starting camera…</div><div class="scanacts"><button class="ghostdark" data-torch hidden>🔦 Light</button><button class="ghostdark" data-ph>📷 Take a photo instead</button></div></div>');
   const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]');
   el.querySelector('[data-x]').onclick = stopScan;
   el.querySelector('[data-ph]').onclick = () => { stopScan(); scanFromPhoto(then); };
-  Promise.all([qrReader(), openCam(me, v, [1280, 720])]).then(([read]) => {
+  Promise.all([qrReader(), scanCam(me, v, el.querySelector('[data-torch]'))]).then(([read]) => {
     msg.textContent = 'Hold steady, it scans by itself';
     let busyRead = false;
     const tick = async () => {
@@ -143,45 +186,96 @@ export function scanLabel(then) {
 }
 
 /* ---------- an item's own QR label (lab.m8.ink/?item=I…) ---------- */
-export const itemIdOf = txt => { const m = /[?&]item=([A-Za-z0-9_\-]+)/.exec(String(txt || '')); return m ? m[1] : ''; };
+/** Label text -> item id. Takes the QR text (…?item=I…, …#/item/I…) or the code printed under the name (I35FEC5B871). */
+export const itemIdOf = txt => {
+  txt = String(txt || '').trim();
+  const m = /[?&]item=([A-Za-z0-9_\-]+)/.exec(txt) || /#\/(?:item|place)\/([A-Za-z0-9_\-]+)/.exec(txt);
+  if (m) return m[1];
+  return /^I[0-9A-F]{10}$/i.test(txt) ? txt.toUpperCase() : '';
+};
 /**
- * Live scanner for item QR labels. onItem(itemId) may return { msg, ok } to keep the camera open for the next item,
- * or nothing to close it. opts: { title, list: () => html shown under the camera, done: label of the finish button }
+ * Live scanner for item QR labels. onItem(itemId) returns (or resolves to) { msg, ok, action? } to keep the camera open
+ * for the next item, or nothing to close it. action: { label, run: () => result } shows a button under the message.
+ * opts: { title, list: () => html shown under the camera, done: label of the finish button, onDone }
+ * If the camera cannot read a label: 🔦 light, 📷 take a photo of it, or ⌨ type the code printed on it.
  */
 export function scanItem(onItem, opts) {
   opts = opts || {};
   const me = overlay('<video playsinline muted autoplay></video><div class="frame"></div>' +
     '<div class="scantop"><button class="iconbtn" data-x aria-label="Close">✕</button><span>' + esc(opts.title || 'Scan the QR label on the item') + '</span></div>' +
-    '<div class="scanbot"><div data-msg>Starting camera…</div><div class="scanlist" data-list>' + (opts.list ? opts.list() : '') + '</div>' +
+    '<div class="scanbot"><div data-msg>Starting camera…</div><div data-act2></div><div class="scanlist" data-list>' + (opts.list ? opts.list() : '') + '</div>' +
+    '<div class="scanacts"><button class="ghostdark" data-torch hidden>🔦 Light</button><button class="ghostdark" data-ph>📷 Photo of the label</button><button class="ghostdark" data-ty>⌨ Type the code</button></div>' +
+    '<form class="typecode" data-tyf hidden><input data-tyi autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code under the name, e.g. I35FEC5B871" aria-label="Item code from the label"><button type="submit">OK</button></form>' +
     (opts.done ? '<button class="sec" data-x2>' + esc(opts.done) + '</button>' : '') + '</div>');
-  const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]'), list = el.querySelector('[data-list]');
-  el.querySelector('[data-x]').onclick = stopScan;
+  const el = me.el, v = el.querySelector('video'), msg = el.querySelector('[data-msg]'), list = el.querySelector('[data-list]'), act2 = el.querySelector('[data-act2]');
+  const close = () => { stopScan(); };
+  el.querySelector('[data-x]').onclick = close;
   if (el.querySelector('[data-x2]')) el.querySelector('[data-x2]').onclick = () => { stopScan(); if (opts.onDone) opts.onDone(); };
-  if (!hasCam()) { msg.textContent = 'No camera on this device.'; return; }
-  let lastId = '', lastT = 0;
-  Promise.all([qrReader(), openCam(me, v, [1280, 720])]).then(([read]) => {
+  let lastId = '', lastT = 0, busy = false, lastRead = Date.now(), cam = null;
+  const show = r => {
+    if (!me.on) return;
+    if (!r) { stopScan(); return; }
+    msg.innerHTML = '<span class="' + (r.ok ? 'scanok' : 'scanbad') + '">' + esc(r.msg) + '</span>';
+    act2.innerHTML = '';
+    if (r.action) {
+      const b = document.createElement('button'); b.className = 'green sm'; b.textContent = r.action.label;
+      b.onclick = () => { b.disabled = true; Promise.resolve(r.action.run()).then(show); };
+      act2.appendChild(b);
+    }
+    if (opts.list) list.innerHTML = opts.list();
+  };
+  /* one label read, by camera, photo or typing */
+  const got = (id, how) => {
+    if (busy) return;
+    const t = Date.now();
+    if (how === 'cam' && id === lastId && t - lastT < 2500) return;     // the same label still in view
+    lastId = id; lastT = t; lastRead = t; busy = true; vibrate();
+    msg.textContent = 'Reading…';
+    Promise.resolve().then(() => onItem(id)).then(show, e => show({ ok: false, msg: '✗ ' + (e && e.message ? e.message : 'Something went wrong. Try again.') })).finally(() => { busy = false; });
+  };
+  const notItem = txt => { msg.textContent = loc(labelId(txt)) ? 'That is a drawer or shelf label. Scan the label on the item.' : 'That QR is not an item label from this app.'; };
+  /* fallbacks */
+  el.querySelector('[data-ty]').onclick = () => { const f = el.querySelector('[data-tyf]'); f.hidden = !f.hidden; if (!f.hidden) el.querySelector('[data-tyi]').focus(); };
+  el.querySelector('[data-tyf]').onsubmit = e => {
+    e.preventDefault();
+    const inp = el.querySelector('[data-tyi]'), id = itemIdOf(inp.value);
+    if (!id) { msg.innerHTML = '<span class="scanbad">Type the code printed under the item name on its label (it starts with I, e.g. I35FEC5B871).</span>'; return; }
+    inp.value = ''; inp.blur(); el.querySelector('[data-tyf]').hidden = true; got(id, 'type');
+  };
+  el.querySelector('[data-ph]').onclick = async () => {
+    if (me.stream) me.stream.getTracks().forEach(t => t.stop());     // let the phone's camera app have the camera
+    try {
+      const f = await pickFile(true); msg.textContent = 'Reading the photo…';
+      const txt = await readPhotoFile(f), id = itemIdOf(txt);
+      if (id) got(id, 'photo'); else if (txt) notItem(txt); else msg.innerHTML = '<span class="scanbad">No QR code found in that photo. Fill the picture with the label, keep it flat and out of glare, or type the code.</span>';
+    } finally { if (me.on) cam = scanCam(me, v, el.querySelector('[data-torch]')).catch(() => {}); }
+  };
+  if (!hasCam()) { msg.textContent = 'No live camera here: use 📷 Photo of the label or ⌨ Type the code.'; return; }
+  cam = scanCam(me, v, el.querySelector('[data-torch]'));
+  Promise.all([qrReader(), cam]).then(([read]) => {
     msg.textContent = 'Point at the item\'s QR label, it scans by itself';
-    let busyRead = false;
+    lastRead = Date.now();
+    let reading = false;
     const tick = async () => {
       if (!me.on) return;
       requestAnimationFrame(tick);
-      const t = Date.now(); if (busyRead || t - me.last < 120 || v.readyState < 2 || !v.videoWidth) return;
-      me.last = t; busyRead = true;
+      const t = Date.now();
+      if (!busy && t - lastRead > 7000 && !act2.firstChild) { lastRead = t; msg.innerHTML = 'Can\'t read it? Hold the phone a hand\'s length away (15 to 20 cm), keep the label flat and out of glare. Or use 📷 or ⌨ below.'; }
+      if (reading || busy || t - me.last < 100 || v.readyState < 2 || !v.videoWidth) return;
+      me.last = t; reading = true;
       try {
         const txt = await read(v);
         if (!txt || !me.on) return;
         const id = itemIdOf(txt);
-        if (!id) { msg.textContent = loc(labelId(txt)) ? 'That is a drawer or shelf label. Scan the label on the item.' : 'That QR is not an item label'; return; }
-        if (id === lastId && t - lastT < 2500) return;          // the same label still in view
-        lastId = id; lastT = t; vibrate();
-        const r = onItem(id);
-        if (!r) { stopScan(); return; }
-        msg.innerHTML = '<span class="' + (r.ok ? 'scanok' : 'scanbad') + '">' + esc(r.msg) + '</span>';
-        if (opts.list) list.innerHTML = opts.list();
-      } catch (e) { /* keep trying */ } finally { busyRead = false; }
+        if (!id) { notItem(txt); return; }
+        got(id, 'cam');
+      } catch (e) { /* keep trying */ } finally { reading = false; }
     };
     tick();
-  }).catch(e => { if (e.message === 'closed') return; stopScan(); toast('Camera blocked. Allow camera access for this site.'); });
+  }).catch(e => {
+    if (e.message === 'closed') return;
+    msg.innerHTML = '<span class="scanbad">The camera did not open' + (/NotAllowed|Security/.test(e.name || '') ? ' (camera access is blocked for this site: allow it in the browser settings)' : '') + '.</span> Use 📷 Photo of the label or ⌨ Type the code.';
+  });
 }
 
 /* ---------- product barcodes (1D and 2D, GS1) ---------- */
@@ -350,8 +444,8 @@ export function scanAny(h) {
       try {
         const r = await read(v);
         if (!r || !r.text || !me.on) return;
-        const im = /[?&]item=([A-Za-z0-9_\-]+)/.exec(r.text);
-        if (im && h.item) { vibrate(); stopScan(); h.item(im[1]); return; }
+        const iid = /[?&]item=|#\/(item|place)\//.test(r.text) ? itemIdOf(r.text) : '';
+        if (iid && h.item) { vibrate(); stopScan(); h.item(iid); return; }
         if (isLabel(r.text) || r.format === 'QR_CODE') {
           const id = labelId(r.text);
           if (loc(id)) { vibrate(); stopScan(); h.label(id); return; }

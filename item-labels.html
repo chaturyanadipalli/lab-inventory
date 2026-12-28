@@ -28,7 +28,7 @@
   #labels { display: flex; flex-wrap: wrap; gap: 18px; padding: 20px; justify-content: center; }
   .lw { display: flex; flex-direction: column; gap: 6px; align-items: center; }
   .lbl { width: var(--w); height: var(--h); background: #fff; overflow: hidden; display: flex; padding: 0.08in; gap: 0.1in; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
-  .qr { flex: none; width: var(--qr); height: var(--qr); } .qr img, .qr canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .qr { flex: none; width: var(--qr); height: var(--qr); box-sizing: border-box; padding: calc(var(--qr) * 0.07); background: #fff; } /* white quiet zone around the code: phones read it more easily */ .qr img, .qr canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   .tx { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; line-height: 1.12; font-size: var(--fs); }
   .n { font-weight: 800; font-size: 1.22em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; margin-bottom: .12em; }
   .l { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
