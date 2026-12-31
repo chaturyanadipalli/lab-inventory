@@ -14,7 +14,7 @@ import { tip } from './tips.js';
 import { pickLocation } from './picker.js';
 import { notPresent, enterAt } from './physical.js';
 import { thumbHtml } from './parts.js';
-import { openItem } from './loc.js';
+import { openItem, broughtIn } from './loc.js';
 
 let S = null;          // this unpacking session: {spot, done: [], cur}
 const COLD = ['4C', '-20C', '-80C'];
@@ -258,12 +258,8 @@ function save() {
       bump(c.match, c.qty, WHO);
       S.done.push({ name: i.item, qty: '+' + c.qty, where: il ? shortN(il) : 'To place' });
       S.cur = null;
-      // never scanned in (an old row, or no QR label yet): it is NOT PHYSICALLY PRESENT until labelled and scanned
-      if (!(i.d && i.d.entered_at) && il) {
-        change('api_updateItem', { itemId: i.id, who: WHO, d: { status: 'NOT PHYSICALLY PRESENT' } });
-        toast('✅ Added ' + c.qty + ' to ' + i.item + '. Now: print, stick, place.');
-        return openItem(i.id);
-      }
+      // whatever is brought in is NOT PHYSICALLY PRESENT until its QR label is stuck on and scanned at its spot
+      if (il) { toast('✅ Added ' + c.qty + ' to ' + i.item + '. Now: print, stick, place.'); return broughtIn(i.id); }
       toast('✅ Added ' + c.qty + ' to ' + i.item);
       return startView();
     }

@@ -7,6 +7,7 @@ import { call } from '../api.js';
 import { takePhoto, prepPhoto, toJpeg, img64 } from '../camera.js';
 import { thumbHtml } from './parts.js';
 import { startAdd } from './add.js';
+import { broughtIn } from './loc.js';
 
 let LENS = null;
 
@@ -94,7 +95,7 @@ function confirmMatch(id) {
     '<button class="sec full" id="cO">Just show me where it is</button>');
   const show = () => go(i.locId ? '#/loc/' + i.locId + '/' + id : '#/inbox');
   const done = (fn, msg, undo) => needName(() => { closeSheet(); fn(); toast(msg, undo); show(); });
-  $('cA').onclick = () => done(() => bump(id, n, WHO), 'Added ' + n + ' · now ' + (q + n), () => bump(id, -n, WHO));
+  $('cA').onclick = () => needName(() => { closeSheet(); bump(id, n, WHO); toast('Added ' + n + ' · now ' + (q + n) + '. Now: print, stick, place.'); if (i.locId && loc(i.locId)) broughtIn(id); else show(); });
   $('cT').onclick = () => done(() => bump(id, -n, WHO), 'Took ' + n + ' out', () => bump(id, n, WHO));
   $('cS').onclick = () => done(() => change('api_updateItem', { itemId: id, qty: n, who: WHO }), 'Count set to ' + n, () => change('api_updateItem', { itemId: id, qty: i.qty, who: WHO }));
   $('cO').onclick = () => { closeSheet(); show(); };

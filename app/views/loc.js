@@ -50,6 +50,13 @@ export function openItem(id) {
 const STEPS_KEY = 'labPutAway';
 const stepsOf = id => { try { return (JSON.parse(localStorage.getItem(STEPS_KEY) || '{}')[id]) || {}; } catch (e) { return {}; } };
 const setStep = (id, k, v) => { try { const all = JSON.parse(localStorage.getItem(STEPS_KEY) || '{}'); all[id] = Object.assign(all[id] || {}, { [k]: v }); localStorage.setItem(STEPS_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ } };
+/** Anything brought in, new or more of something the lab already has, is NOT PHYSICALLY PRESENT until its own QR label
+    is printed, stuck on and scanned at its spot. Starts the 3 steps fresh (a label printed for earlier stock does not count). */
+export function broughtIn(id) {
+  change('api_updateItem', { itemId: id, who: WHO, d: { status: 'NOT PHYSICALLY PRESENT' } });
+  setStep(id, 'p', 0); setStep(id, 's', 0); setStep(id, 'fresh', 1);
+  openItem(id);
+}
 function putAwayHtml(i) {
   if (!notPresent(i)) {
     const d = i.d || {};
@@ -58,18 +65,18 @@ function putAwayHtml(i) {
     return '<div class="relabel"><div><b>🏷 Not scanned in yet</b><div class="muted small">This item has no record of its QR label being scanned at ' + esc(loc(i.locId) ? shortN(loc(i.locId)) : 'its spot') + '.</div></div><button class="sm" data-act="paStart" data-id="' + esc(i.id) + '">Label & scan it in</button></div>';
   }
   const id = i.id, l = loc(i.locId), dn = l ? shortN(l) : 'its spot', st = stepsOf(id), d = i.d || {};
-  const printed = !!(d.printed_at || st.p), stuck = printed && !!st.s;
+  const printed = st.fresh ? !!st.p : !!(d.printed_at || st.p), stuck = printed && !!st.s;
   const tick = (on, act, dis, lab) => '<button class="tick' + (on ? ' on' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '"' + (dis ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(lab) + '">' + (on ? '✓' : '') + '</button>';
   return '<div class="putaway"><div class="pah">Put it away: 3 steps</div>' + tip('putaway', 'Saved! It is not on the shelf yet. Do these 3 steps in order: tick each one as you finish it.') +
-    '<div class="pstep' + (printed ? ' done' : '') + '">' + tick(printed, 'paPrinted', false, 'Label printed') + '<div><b>1. Print its QR label</b><div class="muted small">' + (d.printed_at ? 'Printed ' + esc(d.printed_at) + (d.printed_by ? ' by ' + esc(d.printed_by) : '') : printed ? 'Sent to the printer.' : 'On the Zebra. Tick when it is printed.') + '</div>' +
-      '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="paPrint" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + (d.printed_at ? '' : '&print=1') + '" target="_blank">🖨 ' + (printed ? 'Print again' : 'Print label') + '</a></div></div>' +
+    '<div class="pstep' + (printed ? ' done' : '') + '">' + tick(printed, 'paPrinted', false, 'Label printed') + '<div><b>1. Print its QR label</b><div class="muted small">' + (st.fresh && !st.p ? 'A new label for what was just brought in. Tick when it is printed.' : d.printed_at && !st.fresh ? 'Printed ' + esc(d.printed_at) + (d.printed_by ? ' by ' + esc(d.printed_by) : '') : printed ? 'Sent to the printer.' : 'On the Zebra. Tick when it is printed.') + '</div>' +
+      '<a class="btn ' + (printed ? 'sec' : 'green') + ' sm" data-act="paPrint" data-id="' + esc(id) + '" href="item-labels.html?ids=' + encodeURIComponent(id) + (st.fresh ? '&again=1&print=1' : d.printed_at ? '' : '&print=1') + '" target="_blank">🖨 ' + (printed ? 'Print again' : 'Print label') + '</a></div></div>' +
     '<div class="pstep' + (stuck ? ' done' : '') + (printed ? '' : ' dim') + '">' + tick(stuck, 'paStuck', !printed, 'Label stuck on') + '<div><b>2. Stick it on the item</b><div class="muted small">Somewhere flat. Tick when it is on.</div></div></div>' +
     '<div class="pstep' + (stuck ? '' : ' dim') + '"><span class="tick num">3</span><div><b>3. Place it in ' + esc(dn) + '</b><div class="muted small">Scan ' + esc(dn) + '\'s label, then the item\'s label. It turns PHYSICALLY PRESENT right here.</div>' +
       '<button class="green" data-act="paPlace" data-id="' + esc(id) + '"' + (stuck ? '' : ' disabled') + '>⌗ Scan ' + esc(dn) + '\'s label</button></div></div></div>';
 }
 const popStat = i => statusHtml(i) + putAwayHtml(i);
 const redrawStat = id => { const box = $('popStat'), i = item(id); if (box && i && box.dataset.id === id) box.innerHTML = popStat(i); };
-act('paStart', d => needName(() => { change('api_updateItem', { itemId: d.id, who: WHO, d: { status: 'NOT PHYSICALLY PRESENT' } }); redrawStat(d.id); }));
+act('paStart', d => needName(() => { change('api_updateItem', { itemId: d.id, who: WHO, d: { status: 'NOT PHYSICALLY PRESENT' } }); setStep(d.id, 'p', 0); setStep(d.id, 's', 0); setStep(d.id, 'fresh', 1); redrawStat(d.id); }));
 act('paPrint', (d, el) => { window.open(el.href, '_blank'); setStep(d.id, 'p', 1); redrawStat(d.id); });
 act('paPrinted', d => { const i = item(d.id), st = stepsOf(d.id); if (i && i.d && i.d.printed_at) return; setStep(d.id, 'p', st.p ? 0 : 1); if (st.p) setStep(d.id, 's', 0); redrawStat(d.id); });
 act('paStuck', d => { setStep(d.id, 's', stepsOf(d.id).s ? 0 : 1); redrawStat(d.id); });
@@ -93,7 +100,7 @@ act('paHere', d => needName(() => {
   enterAt(d.loc, { expect: d.id, after: () => { POP_NEXT = d.id; go('#/loc/' + d.loc + '/' + d.id, true); } });
 }));
 /* the open card follows the data: status and steps update the moment a change lands */
-onData(() => { const box = $('popStat'); if (box && box.dataset.id) redrawStat(box.dataset.id); });
+onData(() => { const box = $('popStat'); if (box && box.dataset.id) { const i = item(box.dataset.id); if (i && !notPresent(i) && stepsOf(i.id).fresh) { setStep(i.id, 'fresh', 0); setStep(i.id, 'p', 0); setStep(i.id, 's', 0); } redrawStat(box.dataset.id); } });
 
 /* ---------- the item card ---------- */
 function itemPop(id) {
