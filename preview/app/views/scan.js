@@ -257,8 +257,15 @@ function save() {
       const i = item(c.match), il = loc(i.locId);
       bump(c.match, c.qty, WHO);
       S.done.push({ name: i.item, qty: '+' + c.qty, where: il ? shortN(il) : 'To place' });
+      S.cur = null;
+      // never scanned in (an old row, or no QR label yet): it is NOT PHYSICALLY PRESENT until labelled and scanned
+      if (!(i.d && i.d.entered_at) && il) {
+        change('api_updateItem', { itemId: i.id, who: WHO, d: { status: 'NOT PHYSICALLY PRESENT' } });
+        toast('✅ Added ' + c.qty + ' to ' + i.item + '. Now: print, stick, place.');
+        return openItem(i.id);
+      }
       toast('✅ Added ' + c.qty + ' to ' + i.item);
-      S.cur = null; return startView();
+      return startView();
     }
     if (!c.name) { toast('Give it a name'); return; }
     const photos = c.photos.map(img64);
