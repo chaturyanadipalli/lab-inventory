@@ -89,6 +89,7 @@ var APP_URL = location.origin + location.pathname.replace(/[^\/]*$/, '');
 var SIZES = { '4x2': [4, 2, 14, 92], '3x2': [3, 2, 12, 88], '2.25x1.25': [2.25, 1.25, 8.5, 92], '2x1': [2, 1, 8, 92], '1.5x1.5': [1.5, 1.5, 8, 54] };
 var ITEMS = [], LOCS = {}, CUR = [], AGAIN = {}, qs = new URLSearchParams(location.search);
 var PICK = (qs.get('ids') || '').split(',').filter(Boolean);
+if (qs.get('again')) PICK.forEach(function (id) { AGAIN[id] = 1; });   /* new stock brought in: a new label, no reprint question */
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function day(s) { return String(s || '').slice(0, 10); }
